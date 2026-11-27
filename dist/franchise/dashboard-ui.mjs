@@ -4,6 +4,8 @@
 // the scout network and the watchlist pipeline to Draft room, the coaching tree to Coach career.
 import * as S from "./state.mjs";
 import { officeCounts, ensureOffice } from "./newsroom.mjs";
+import { attention, isOpen, suppressed } from "./notify.mjs";
+import { deskAlerts } from "./notify-ui.mjs";
 import { socialPulse, socialEnginePosts } from "./social-engine.mjs";
 import { activeDilemma, resolveDilemma, pressConference, answerPress, COACHING_TREE, treePoints, hasPerk, unlockNode, ensureDepth, momentum, environment, halftimeDeck, playHalftimeCard } from "./depth-systems.mjs";
 import { TEAM_COLORS } from "../presentation/team-colors.mjs";
@@ -168,6 +170,7 @@ function pulseCard(span = 4) {
 
 function deskCard(span = 5) {
   const c = officeCounts(state),
+    att = attention(state),
     dilemma = activeDilemma(state),
     presser = pressConference(state),
     answered = presser && ensureDepth(state).pressers.some((x) => x.id === presser.id),
@@ -179,12 +182,14 @@ function deskCard(span = 5) {
   else if (presser && !answered) body += decision("Press conference", presser.question, "", presser.answers.map((a) => `<button class="gd-btn" onclick="Hub2.press('${presser.id}','${a.id}')">${h(a.label)}</button>`).join(""));
   else {
     // Inbox decisions count here too, so the card never says "nothing waiting" beside a decision chip.
-    const next = messages.find((m) => m.status === "pending");
+    const next = messages.filter((m) => m.status === "pending" && m.team === state.team).sort((a, b) => (b.priority === "urgent") - (a.priority === "urgent"))[0];
     leadId = next?.id;
     body += next ? decision(next.source || "Inbox", next.title, next.summary, `<button class="gd-btn gd-primary" onclick="W.open('Inbox');Office.select('${next.id}')">Respond in inbox →</button>`, next.priority === "urgent" ? "urgent" : "") : `<div class="fd-clear"><b>Desk clear</b><small>Nothing needs your answer right now.</small></div>`;
   }
+  // Live alerts (injured starters, treatment and contract deadlines, offers, upcoming dates).
+  body += deskAlerts(state, 3);
   const queue = messages
-    .filter((m) => m.id !== leadId && (m.status === "pending" || !m.read))
+    .filter((m) => m.id !== leadId && m.team === state.team && isOpen(m) && !suppressed(state, m))
     .slice(0, 2)
     .map((m) => `<button class="fd-mail ${m.read ? "" : "unread"}" onclick="W.open('Inbox');Office.select('${m.id}')"><span class="fd-mono fd-cat-${h(String(m.category || "").toLowerCase())}">${h(senderInitials(m.source))}</span><span><b>${h(m.title)}</b><small>${h(m.source)} · ${h(m.category)}</small></span>${m.status === "pending" ? K.chip("Reply", m.priority === "urgent" ? "bad" : "warn") : ""}</button>`)
     .join("");
@@ -193,7 +198,8 @@ function deskCard(span = 5) {
     title: "Your desk",
     span,
     cls: "fd-desk",
-    action: `<span class="fd-head-chips">${K.chip(`${c.unread} unread`)}${c.pending ? K.chip(`${c.pending} decision${c.pending === 1 ? "" : "s"}`, "warn") : ""}${c.urgent ? K.chip(`${c.urgent} urgent`, "bad") : ""}${K.link("Inbox", "W.open('Inbox')")}</span>`,
+    // Same counts as the header indicator and the inbox tiles (notify.mjs attention).
+    action: `<span class="fd-head-chips">${att.urgent ? K.chip(`${att.urgent} urgent`, "bad") : ""}${att.important ? K.chip(`${att.important} important`, "warn") : ""}${c.pending ? K.chip(`${c.pending} decision${c.pending === 1 ? "" : "s"}`) : ""}${K.link("Inbox", "W.open('Inbox')")}</span>`,
     body,
   });
 }

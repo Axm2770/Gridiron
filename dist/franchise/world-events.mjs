@@ -185,6 +185,7 @@ export function processRumors(s, key) {
             : `Ownership has placed the coaching position under review.`,
         "media",
       );
+      s.franchise.events[0].ref = { kind: "rumor", id: r.id, team: r.team }; // the inbox only carries reports about your club
       if (r.team === s.team)
         fanReaction(s, "rumor:" + r.id, -2, `${r.kind}: ${r.name}`, {
           topic: "Rumors",
@@ -196,6 +197,7 @@ export function processRumors(s, key) {
         `${r.name}: the reported ${r.kind.toLowerCase()} has not been substantiated.`,
         "media",
       );
+      s.franchise.events[0].ref = { kind: "rumor", id: r.id, team: r.team }; // the inbox only carries reports about your club
   }
   for (const r of w.rumors.filter((r) => r.status === "Confirmed")) {
     const p = r.playerId ? subject(s, r.team, r.playerId) : null;
@@ -213,6 +215,7 @@ export function processRumors(s, key) {
         `${r.name}: the club has addressed the concern.`,
         "club",
       );
+      s.franchise.events[0].ref = { kind: "rumor", id: r.id, team: r.team }; // the inbox only carries reports about your club
     }
   }
   if (s.phase === "offseason") {
@@ -283,6 +286,7 @@ export function processRumors(s, key) {
     `${r.name} is the subject of ${kind.toLowerCase()} reports. The situation remains unconfirmed.`,
     "media",
   );
+  s.franchise.events[0].ref = { kind: "rumor", id: r.id, team: r.team }; // the inbox only carries reports about your club
 }
 export function respondRumor(s, id, choice) {
   requireRole(s, "media");

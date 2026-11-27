@@ -702,7 +702,9 @@ export function processMarketWeek(s, roundKey) {
     const offer = { id: `offer-${roundKey}-${n}`, partner, playerId: p.id, give: [p.id], get: pkg, value: total, status: "open", expires: tradeDeadline(s), week: s.week };
     desk.offers.push(offer);
     made.push(offer);
-    log(s, "Trade offer received", `The ${clubName(s, partner)} offer ${pkg.length} pick${pkg.length > 1 ? "s" : ""} for ${p.name}.`);
+    log(s, "Trade offer received", `The ${clubName(s, partner)} offer ${pkg.length} pick${pkg.length > 1 ? "s" : ""} for ${p.name}. It stays open until the trade deadline (week ${offer.expires}).`);
+    // The inbox message follows the offer and closes when it is accepted, declined or expires (BUG-029).
+    f.events[0].ref = { kind: "offer", id: offer.id };
   }
   return made;
 }

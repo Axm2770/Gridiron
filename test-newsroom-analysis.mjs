@@ -183,12 +183,16 @@ assert(
     m.title.startsWith("Back in contention:"),
   ),
 );
+// The return updates the injury's thread in place (BUG-029); a new injury opens a new thread.
+assert.equal(
+  medical.franchise.office.messages.filter((m) => /^injury-/.test(m.key)).length,
+  injuries,
+  "the return does not post a second message",
+);
 medical.roster[0].injury = 3;
 syncOffice(medical);
 assert.equal(
-  medical.franchise.office.messages.filter((m) =>
-    m.title.startsWith("Medical update:"),
-  ).length,
+  medical.franchise.office.messages.filter((m) => /^injury-/.test(m.key)).length,
   injuries + 1,
 );
 // Private conversation logs stay internal; public interview recaps can become news.

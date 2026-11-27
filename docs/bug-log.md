@@ -43,6 +43,11 @@ workable) · Low (cosmetic or rare)
 | BUG-025 | Crests pixelated inconsistently: SVG mosaic broke outlines into dots on pages and did not render in dialogs | UI/UX | Medium | Verified | `test-ui-consistency.mjs` + browser check |
 | BUG-026 | Buttons, tabs and chips at dozens of different heights and fonts across screens | UI/UX | Low | Fixed (partly) | browser check (button/chip height histograms) |
 | BUG-027 | DM Sans and Barlow are loaded from Google Fonts; the desktop CSP blocks them, so the shipped app reads in the system font | UI/UX | Medium | Open | — |
+| BUG-028 | No single priority model: "high" priority outside the tiers, decisions of equal weight at different priorities, badges counting different things | Notifications | Medium | Verified | `test-notifications.mjs` |
+| BUG-029 | Duplicate, stale and private notifications: 3–5 messages per injury, trade offers left open after they closed, private office matters printed as news | Notifications | Medium | Verified | `test-notifications.mjs`, `test-newsroom-analysis.mjs` |
+| BUG-030 | Routine noise: ~10 inbox messages a round, rumours about other clubs, weekly practice reports, a rehab talk every third round | Notifications | Low | Verified | `test-notifications.mjs` |
+| BUG-031 | "Pause simulations for urgent decisions" could be switched off but the calendar ignored it | Notifications | Low | Verified | `test-notifications.mjs` |
+| BUG-032 | Inbox and news links to "League", "Transfers" and "Draft room" open no screen (render throws) | Notifications | Medium | Verified | `test-notifications.mjs` |
 
 ## Bugs
 
@@ -402,3 +407,49 @@ workable) · Low (cosmetic or rare)
 - **Description:** DM Sans (body) and Barlow Condensed (classic display) are not bundled; `style.css` imports them from fonts.googleapis.com. The desktop protocol serves every page with `style-src 'self' 'unsafe-inline'; font-src 'self' data:`, which blocks that stylesheet and its fonts, so the shipped desktop game renders body text in the fallback (Segoe UI on Windows, the system UI font on macOS), and the browser build does the same offline. Screenshots taken in a browser with network access show DM Sans, so the desktop app does not match them. Pixelify Sans is bundled and unaffected.
 - **Proposed fix:** bundle DM Sans (SIL OFL 1.1, variable TTF/WOFF2, ~100 KB) in `dist/assets/fonts` with its licence, declare it with `@font-face` next to Pixelify in `ui/pixel.css`/`design-system.css`, and drop the Google Fonts `@import`. Not done in this pass: it means downloading a third-party font file, which needs the user's go-ahead.
 - **Status:** Open.
+
+### BUG-028 — No single notification priority model
+
+- **System:** Notifications · `newsroom.mjs` and every `postMessage` caller; header bell (`office-ui.mjs`), sidebar chip (`presentation.mjs`), desk (`dashboard-ui.mjs`)
+- **Severity / priority:** Medium / P2.
+- **Category:** Notifications
+- **Description:** Priority was chosen ad hoc by each poster. Press consequences wrote `"high"`, which the inbox does not know, so a player calling the coach out showed no priority at all. Comparable decisions differed ("sets an example" was normal, "wants clarity" important). The press-conference reminder, which blocks Continue, was only "important". The header bell counted every unread message (156 after one simulated season), the sidebar chip counted pending decisions and the desk showed three other numbers, so no badge meant "this needs you".
+- **Fix:** `franchise/notify.mjs` defines the tiers (Urgent, Important, General) and a data table that maps every source (decision type, message key, event title) to a tier, preference category, nudge screens and an auto-close rule. Posters may raise a tier, never lower it; older saves are classified on load. `attention()` is the one count behind the bell, sidebar chip, inbox tiles and groups, and the desk.
+- **Status:** Verified. `test-notifications.mjs` (mapping for every source, "high" absent from the code, badge counts equal the inbox groups).
+
+### BUG-029 — Duplicate, stale and private notifications
+
+- **System:** Notifications · `newsroom.syncOffice`, `market.processMarketWeek`, `world-events.mjs`
+- **Severity / priority:** Medium / P2.
+- **Category:** Notifications
+- **Description:** Every `S.log` event became an inbox message and a news story. One injury produced "Medical report", "Medical update", "Medical staff decision", "Cleared to return" and "Back in contention" (69 medical messages in a simulated season), and the newspaper printed "Medical staff decision" and "Trade offer received". Trade offers stayed as unread mail after they were accepted, declined or expired, and their subject line did not name the player. A holdout decision stayed pending after the holdout ended; a decision about a player who had been traded stayed open.
+- **Fix:** injuries are one thread per episode, updated in place (treatment notes, setbacks and the return are updates on the same message, which returns to the top as unread when availability changes). Event mail and stories follow the source table: private matters are not news, receipts of the user's own moves arrive read, rumours about other clubs are news only. Trade-offer events carry the offer id; the message is titled with the player and club and closes when the offer is accepted, declined or expires. `settleMessages` closes holdout and trade-demand decisions when the cause ends and decisions about departed players (generalising the BUG-001 reminder fix). Several open offers are one attention item.
+- **Status:** Verified. `test-notifications.mjs` (thread updates, private news, offers, auto-close, season audit); `test-newsroom-analysis.mjs` updated for the in-place return.
+
+### BUG-030 — Routine notification noise
+
+- **System:** Notifications · `newsroom.processNewsRound`, `syncOffice`
+- **Severity / priority:** Low / P3.
+- **Category:** Notifications
+- **Description:** A 17-round season produced 174 messages: 55 rumours about other clubs, a practice standout every round, a "Reassurance needed" decision every third round for the same injured player.
+- **Fix:** practice reports at most every two rounds (`routineAllowed`), one reassurance talk per injury episode, other clubs' rumours as news only. Quiet mode and category switches (BUG-031) let the user file the rest. The same season now produces about 3.8 messages a round.
+- **Status:** Verified. `test-notifications.mjs` (per-round budget, practice rate limit).
+
+### BUG-031 — The urgent-pause opt-out was ignored
+
+- **System:** Notifications · Settings → News & workflow (`office-ui.mjs`), `calendar-ui.mjs`, legacy `F.holiday` (`ui.mjs`)
+- **Severity / priority:** Low / P3.
+- **Category:** Notifications
+- **Description:** Settings offered "Pause simulations for urgent decisions". The calendar holiday, the only holiday path once it installs, always paused for urgent decisions and never read the setting; only the legacy holiday did. The switch promised something the game did not do, and turning it off would have let urgent decisions be auto-answered.
+- **Fix:** the switch is replaced by a note that urgent items always pause the calendar; both holiday paths ask `holidayBlocker`/the urgent count. The new settings (quiet mode, contextual reminders, inbox categories) only govern Important and General items. The old `pauseOnUrgent` field is kept in saves for compatibility.
+- **Status:** Verified. `test-notifications.mjs`, `test-calendar.mjs`.
+
+### BUG-032 — Dead "League", "Transfers" and "Draft room" links
+
+- **System:** Notifications · `newsroom.mjs` (event mail route "League"), `news-articles.mjs` (stories with "Transfers" and "Draft room"), `presentation.mjs` `ROUTE_ALIASES`
+- **Severity / priority:** Medium / P2.
+- **Category:** Notifications
+- **Description:** "Open League", the news "Explore" button on trade-deadline and draft stories and similar links called `W.open` with route names that have no view; the franchise renderer called `views[section]()` on undefined and threw.
+- **Fix:** route aliases (League → League desk, Transfers → Market, Draft room → Draft), which also repair links already stored in saves.
+- **Status:** Verified. `test-notifications.mjs` checks every message and story route after a simulated season; the browser check opens `W.open('League')` and lands on the League desk.
+

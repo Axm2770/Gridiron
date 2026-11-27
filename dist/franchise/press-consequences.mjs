@@ -403,7 +403,7 @@ export function applyPressConference(s, c) {
       body: `${e.kind === "credibility" ? `Earlier this week you said: "${e.text}". The result did not back it up.` : e.text}\n\nChanges: team morale ${fmt(summary.changes.morale)}, chemistry ${fmt(summary.changes.chemistry)}, drama ${fmt(summary.changes.drama)}, fan approval ${fmt(summary.changes.fans)}, owner patience ${fmt(summary.changes.owner)}${player ? `, ${player.name}: morale ${fmt(summary.changes.playerMorale)}, trust ${fmt(summary.changes.playerTrust)}` : ""}.`,
       category: "Interviews",
       source: "Media relations",
-      priority: e.kind === "callout" ? "high" : "normal",
+      priority: e.kind === "callout" ? "important" : "normal", // BUG-028: "high" is not a tier
       playerId: player?.id,
       route: "Locker room",
       data: pressMessageData(e, summary, player),

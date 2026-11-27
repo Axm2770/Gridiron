@@ -12,6 +12,8 @@ import {
 } from "./board-meetings.mjs";
 // Article data, milestones and league-calendar events (news-articles.mjs; functions only).
 import { matchData, milestoneStories, leagueEventStories } from "./news-articles.mjs";
+// One priority model for every message (notify.mjs; functions only, safe under the import cycle).
+import { stampMessage, settleMessages, eventSource, SOURCES, ensurePreferences, routineAllowed } from "./notify.mjs";
 const clamp = (n, a = 0, b = 99) => Math.max(a, Math.min(b, n));
 const hash = (s) => {
   let h = 2166136261;
@@ -52,11 +54,8 @@ export function ensureOffice(s) {
     "moodHistory",
   ])
     if (!Array.isArray(o[k])) o[k] = [];
-  o.preferences = {
-    pauseOnUrgent: true,
-    newsFrequency: "Normal",
-    ...o.preferences,
-  };
+  // Lazy-initialised, save-compatible notification preferences (quiet mode, nudges, categories).
+  ensurePreferences(o);
   o.step = Number.isFinite(o.step) ? o.step : 0;
   return o;
 }
@@ -83,6 +82,8 @@ export function postMessage(s, key, item) {
     ...item,
   };
   if (m.decision) m.dueStep = o.step + 2;
+  // Source and tier from the notification model; receipts of the user's own moves arrive read.
+  stampMessage(s, m);
   o.messages.unshift(m);
   trimOffice(o);
   return m;
@@ -544,6 +545,101 @@ function trainingData(p) {
     .map(([key, delta]) => ({ label: key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()), delta: Math.round(delta * 10) / 10 }));
   return { kind: "training", playerId: p.id, name: p.name, pos: p.realPosition || p.pos, grade: p.progression?.training ?? null, ovr: p.ovr, delta: Number.isFinite(r.delta) ? Math.round(r.delta * 10) / 10 : null, form: Number.isFinite(r.form) ? Math.round(r.form * 10) / 10 : null, reasons: (r.reasons || []).slice(0, 3), attributes };
 }
+// One inbox thread per injury episode (BUG-029). The report opens it; treatment, setbacks and the
+// return update the same message in place (newest note on top, back to unread for news that
+// changes availability) instead of posting three to five separate messages.
+const threadOf = (o, playerId) => {
+  const t = o.medicalTracking?.[playerId];
+  return t ? o.messages.find((m) => m.key === t.key) : null;
+};
+function bumpThread(s, o, m, { title, summary, note, unread = true, data }) {
+  m.updates ??= [];
+  m.updates.unshift({ date: s.franchise.calendarSim?.date, year: s.year, week: s.week, title: note.title, body: note.body });
+  m.updates = m.updates.slice(0, 8);
+  if (title) m.title = title;
+  if (summary) m.summary = summary;
+  if (data) m.data = data;
+  if (unread) {
+    m.read = false;
+    m.date = s.franchise.calendarSim?.date ?? m.date;
+    m.year = s.year;
+    m.week = s.week;
+    o.messages.splice(o.messages.indexOf(m), 1);
+    o.messages.unshift(m);
+  }
+}
+function updateMedicalThread(s, o, e) {
+  const id = e.data?.playerId,
+    m = id && threadOf(o, id),
+    p = id && own(s, id);
+  if (!m || !p) return false;
+  // The opening report duplicates the thread itself; the return is handled by syncMedicalThreads.
+  if (e.title === "Medical report" || e.title === "Cleared to return") return true;
+  const setback = /aggravated|complication/i.test(e.title);
+  bumpThread(s, o, m, { summary: e.body, note: { title: e.title, body: e.body }, unread: setback, data: setback ? injuryData(s, p) : undefined });
+  return true;
+}
+function syncMedicalThreads(s, o) {
+  o.medicalTracking ??= {};
+  for (const p of s.roster) {
+    const tracked = o.medicalTracking[p.id];
+    if (p.injury) {
+      if (!tracked || !tracked.active || p.injury > tracked.remaining) {
+        const key = `injury-${p.id}-${s.year}-${s.week}-${(tracked?.serial || 0) + 1}`;
+        o.medicalTracking[p.id] = {
+          active: true,
+          remaining: p.injury,
+          serial: (tracked?.serial || 0) + 1,
+          key,
+        };
+        const decision = s.franchise.medical?.cases?.[p.id]?.status === "decision";
+        const m = postMessage(s, key, {
+          title: `Medical update: ${p.name}`,
+          summary: `${p.medical?.diagnosis || "Injury"} · ${p.injury} week(s) remaining at this report.`,
+          body: `The player is unavailable.${decision ? " A treatment decision is waiting in the Medical centre; the staff use their recommendation after the next round if you do not choose." : ""} Review his medical record and training load before choosing a replacement. Recovery and missed practice can affect development.`,
+          category: "Medical",
+          source: "Medical team",
+          playerId: p.id,
+          route: "Medical",
+          data: injuryData(s, p),
+        });
+        if (p.injury >= 3)
+          postStory(s, key, {
+            title: `Availability watch: ${p.name}`,
+            body: `The player is unavailable with ${p.medical?.diagnosis || "an injury"}. The staff will manage recovery and reassess his workload.`,
+            category: "Medical",
+            kind: "injury",
+            data: { playerId: p.id, diagnosis: p.medical?.diagnosis || "an injury", weeks: p.injury, part: p.medical?.bodyPart || p.medical?.part || null },
+            playerId: p.id,
+            messageId: m?.id,
+            source: "Team communications",
+          });
+      } else tracked.remaining = p.injury;
+    } else if (tracked?.active) {
+      tracked.active = false;
+      const m = o.messages.find((m) => m.key === tracked.key);
+      const cleared = {
+        title: `Back in contention: ${p.name}`,
+        summary: "Cleared to return; workload still needs managing.",
+        body: "The injury absence has ended. Rehabilitation and missed practice may still affect condition and ability. Review the player's development report before restoring full workload.",
+      };
+      if (m) {
+        bumpThread(s, o, m, { title: cleared.title, summary: cleared.summary, note: { title: "Cleared to return", body: cleared.body }, data: { ...injuryData(s, p), status: "cleared", weeks: 0 } });
+        m.route = "Development";
+      } else
+        postMessage(s, tracked.key + "-return", {
+          ...cleared,
+          category: "Medical",
+          source: "Medical team",
+          playerId: p.id,
+          route: "Development",
+          data: { ...injuryData(s, p), status: "cleared", weeks: 0 },
+        });
+    }
+  }
+  for (const id of Object.keys(o.medicalTracking))
+    if (!own(s, id)) delete o.medicalTracking[id];
+}
 export function syncOffice(s) {
   const o = ensureOffice(s),
     c = s.franchise.clubs[s.team],
@@ -572,6 +668,8 @@ export function syncOffice(s) {
     o.outlookYear = s.year;
   }
   for (const [key, item] of leagueEventStories(s)) postStory(s, key, item);
+  // Medical threads first, so this round's medical events can update them in place below.
+  syncMedicalThreads(s, o);
   o.eventKeys ??= [];
   for (const e of [...(s.franchise.events || [])].reverse().slice(-65)) {
     if (e.title === "Weekly review" || e.kind === "league-move") continue;
@@ -580,8 +678,20 @@ export function syncOffice(s) {
     if (o.eventKeys.includes(key)) continue;
     o.eventKeys.push(key);
     o.eventKeys = o.eventKeys.slice(-250);
+    // The notification model decides whether an event is mail, news, both or a thread update
+    // (notify.mjs EVENT_RULES / SOURCES). BUG-029: medical events were posted twice, private office
+    // matters (trade offers, staff interviews, lineup changes) were printed in the newspaper and
+    // rumours about other clubs filled the inbox.
+    const nsrc = eventSource(e),
+      spec = SOURCES[nsrc] || SOURCES.club;
+    if (/^medical\./.test(nsrc) && updateMedicalThread(s, o, e)) {
+      if (spec.story !== false) postStory(s, key, { year: e.year, week: e.week, title: e.title, body: e.body, category: "Medical", source: "Team communications", playerId: e.data?.playerId });
+      continue;
+    }
     const category =
-      e.kind === "media"
+      /^medical\./.test(nsrc)
+        ? "Medical"
+        : e.kind === "media"
         ? "Interviews"
         : e.kind === "sanction" || e.kind === "ownership"
           ? "League"
@@ -598,13 +708,19 @@ export function syncOffice(s) {
               (/trade/i.test(e.title) && p.tradeDemand),
           )
         : null;
-    const m = postMessage(s, key, {
+    const mail = typeof spec.mail === "function" ? spec.mail(s, e) : spec.mail !== false;
+    // A trade offer names the player and the club in its subject line.
+    const offer = nsrc === "offer" && e.ref?.id ? s.franchise.tradeDesk?.offers?.find((x) => x.id === e.ref.id) : null,
+      offered = offer && own(s, offer.playerId),
+      title = offered ? `Trade offer for ${offered.name} from the ${clubName(s, offer.partner)}` : e.title;
+    const m = !mail ? null : postMessage(s, key, {
       year: e.year,
       week: e.week,
-      title: e.title,
+      title,
       summary: e.body,
       body: e.body,
       category,
+      nsrc,
       source: dramatic
         ? "Player liaison"
         : e.kind === "media"
@@ -613,8 +729,9 @@ export function syncOffice(s) {
             ? "Coaching office"
             : "Football operations",
       priority: dramatic ? "urgent" : "normal",
-      playerId: p?.id,
+      playerId: p?.id || e.data?.playerId || offered?.id,
       ...(e.data ? { data: e.data } : {}),
+      ...(e.ref ? { ref: e.ref } : {}),
       decision: dramatic
         ? /holdout/i.test(e.title)
           ? "contract"
@@ -623,7 +740,13 @@ export function syncOffice(s) {
             : "role"
         : null,
       route:
-        category === "Scouting"
+        nsrc === "offer" || nsrc === "market.result"
+          ? "Market"
+          : nsrc === "rumor"
+            ? "League desk"
+            : /^medical\./.test(nsrc)
+              ? "Medical"
+              : category === "Scouting"
           ? "Scouting"
           : category === "League"
             ? "League"
@@ -632,6 +755,7 @@ export function syncOffice(s) {
               : "Overview",
     });
     if (
+      spec.story !== false &&
       e.kind !== "private" &&
       (!e.title.startsWith("Conversation:") ||
         /final whistle|lights come on/i.test(e.title)) &&
@@ -657,65 +781,18 @@ export function syncOffice(s) {
       summary: "Your postgame interview is waiting.",
       body: "Your response will be heard by the team, supporters and ownership. Attend the interview to deliver your message.",
       category: "Interviews",
-      priority: "important",
+      priority: "urgent",
       source: "Media officer",
       route: "Conversations",
       interview: true,
     });
   for (const m of o.messages) {
-    if (m.interview && !s.interviewPending && m.status !== "closed")
+    if (m.interview && !s.interviewPending && m.status !== "closed") {
       m.status = "closed";
-  }
-  o.medicalTracking ??= {};
-  for (const p of s.roster) {
-    const tracked = o.medicalTracking[p.id];
-    if (p.injury) {
-      if (!tracked || !tracked.active || p.injury > tracked.remaining) {
-        const key = `injury-${p.id}-${s.year}-${s.week}-${(tracked?.serial || 0) + 1}`;
-        o.medicalTracking[p.id] = {
-          active: true,
-          remaining: p.injury,
-          serial: (tracked?.serial || 0) + 1,
-          key,
-        };
-        const m = postMessage(s, key, {
-          title: `Medical update: ${p.name}`,
-          summary: `${p.medical?.diagnosis || "Injury"} · ${p.injury} week(s) remaining at this report.`,
-          body: "The player is unavailable. Review his medical record and training load before choosing a replacement. Recovery and missed practice can affect development.",
-          category: "Medical",
-          source: "Medical team",
-          playerId: p.id,
-          route: "Medical",
-          data: injuryData(s, p),
-        });
-        if (p.injury >= 3)
-          postStory(s, key, {
-            title: `Availability watch: ${p.name}`,
-            body: `The player is unavailable with ${p.medical?.diagnosis || "an injury"}. The staff will manage recovery and reassess his workload.`,
-            category: "Medical",
-            kind: "injury",
-            data: { playerId: p.id, diagnosis: p.medical?.diagnosis || "an injury", weeks: p.injury, part: p.medical?.bodyPart || p.medical?.part || null },
-            playerId: p.id,
-            messageId: m?.id,
-            source: "Team communications",
-          });
-      } else tracked.remaining = p.injury;
-    } else if (tracked?.active) {
-      tracked.active = false;
-      postMessage(s, tracked.key + "-return", {
-        title: `Back in contention: ${p.name}`,
-        summary: "Cleared to return; workload still needs managing.",
-        body: "The injury absence has ended. Rehabilitation and missed practice may still affect condition and ability. Review the player's development report before restoring full workload.",
-        category: "Medical",
-        source: "Medical team",
-        playerId: p.id,
-        route: "Development",
-        data: { ...injuryData(s, p), status: "cleared", weeks: 0 },
-      });
+      m.read = true;
+      m.outcome ??= "The press conference is done.";
     }
   }
-  for (const id of Object.keys(o.medicalTracking))
-    if (!own(s, id)) delete o.medicalTracking[id];
   // A due promise is a task, not a decorative headline.
   for (const p of s.franchise.cinema?.promises || []) {
     const id = `promise-${p.playerId}-${p.year}-${p.week}`;
@@ -733,12 +810,15 @@ export function syncOffice(s) {
       });
     if (p.done) {
       const m = o.messages.find((m) => m.key === id);
-      if (m) {
+      if (m && m.status !== "closed") {
         m.status = "closed";
+        m.read = true;
         m.outcome = p.outcome;
       }
     }
   }
+  // Auto-close matters settled elsewhere and keep every tier current (notify.mjs).
+  settleMessages(s);
   trimOffice(o);
   return o;
 }
@@ -832,7 +912,8 @@ export function processNewsRound(s, results, roundKey) {
         (a, b) => (b.progression.training ?? 0) - (a.progression.training ?? 0),
       ),
     best = training.find((p) => !p.injury && p.progression.training >= 7);
-  if (best)
+  // Routine report: at most one practice standout every two rounds (BUG-030).
+  if (best && routineAllowed(o, "practice", 2))
     postMessage(s, "training-" + roundKey, {
       title: `Practice standout: ${best.name}`,
       summary: `Training grade ${best.progression.training.toFixed(1)} / 10.`,
@@ -930,9 +1011,11 @@ export function processNewsRound(s, results, roundKey) {
       });
     }
   }
-  const recovering = s.roster.find((p) => p.injury && p.injury >= 3);
+  // One reassurance decision per injury episode, not one every third round (BUG-030).
+  const recovering = s.roster.find((p) => p.injury && p.injury >= 3),
+    episode = recovering && o.medicalTracking?.[recovering.id]?.serial;
   if (recovering && o.step % 3 === 0)
-    postMessage(s, "rehab-" + roundKey, {
+    postMessage(s, `rehab-${recovering.id}-${s.year}-${episode || roundKey}`, {
       title: `Reassurance needed: ${recovering.name}`,
       summary: "A long rehabilitation spell is testing confidence.",
       body: "The injured player worries about his role and his progress. Your medical staff recommend a supportive, realistic message.",

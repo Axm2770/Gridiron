@@ -5,6 +5,7 @@ import { applyRealRosters } from "./real-rosters.mjs";
 import { pixelFace } from "../ui/pixel-face.mjs";
 import { pixelIcon } from "../ui/pixel-icons.mjs";
 import { officeCounts } from "./newsroom.mjs";
+import { navChip } from "./notify-ui.mjs";
 import { findClubs } from "./club-profile.mjs";
 const paths = {
   home: "m3 10 9-7 9 7v10H3z M9 20v-7h6v7",
@@ -112,6 +113,11 @@ export const ROUTE_ALIASES = {
   Squad: ["Roster"],
   // The league-wide move log lives on the League snapshot.
   Transactions: ["League desk", "Transactions"],
+  // BUG-032: inbox messages and news stories link to "League", "Transfers" and "Draft room", which
+  // have no view (render threw). Aliases also fix the links already stored in saves.
+  League: ["League desk"],
+  Transfers: ["Market"],
+  "Draft room": ["Draft"],
 };
 const helpControls = `<div class="page-context"><button class="icon-button" onclick="W.help()" aria-label="Help for this screen" title="Help & tutorials">?</button></div>`;
 export const NAV_GROUPS = groups;
@@ -312,11 +318,12 @@ export function installPresentation({
       return n ? `<b class="nav-chip warn" title="${n} injured">${n}</b>` : "";
     }
     if (route === "Inbox") {
-      let n = 0;
+      // Same count as the header indicator and the inbox tiles: open urgent + important items.
       try {
-        n = officeCounts(state).pending;
-      } catch {}
-      return n ? `<b class="nav-chip" title="${n} decision${n === 1 ? "" : "s"} waiting">${n}</b>` : "";
+        return navChip(state);
+      } catch {
+        return "";
+      }
     }
     return "";
   };

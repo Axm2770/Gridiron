@@ -1146,10 +1146,8 @@ F.holiday = async function (rounds = 1) {
         toast("Simulation paused: your press conference is waiting.");
         break;
       }
-      if (
-        ensureOffice(state).preferences.pauseOnUrgent &&
-        officeCounts(state).urgent
-      ) {
+      // Urgent decisions always pause a simulation (BUG-031: the old opt-out was ignored by the calendar).
+      if (officeCounts(state).urgent) {
         toast(
           "Simulation paused: an urgent inbox decision needs your attention.",
         );

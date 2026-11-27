@@ -337,3 +337,42 @@ dialog.gd-sheet .gd-sheet-body { padding: 16px 18px; max-height: 70vh; overflow:
 .cl-notice { margin: 0 0 12px; }
 .staff-issue-notice { margin-top: 10px; }
 .fd-attention { margin: 0; } .fd-attention .gd-notices { margin: 0; } .fp-cap-notice { margin: 0 0 12px; }
+
+/* Notifications (franchise/notify-ui.mjs): one urgent strip and up to two contextual nudges under
+   the page title, the inbox's "Needs attention" list and priority groups, desk alert rows and the
+   header indicator. Tones: urgent = --gd-bad, important = --gd-warn, nudges = --gd-accent. */
+.gd-notify-host { display: grid; gap: 8px; margin: 0 0 12px; }
+.gd-notify-host .gd-notice + .gd-notice { margin-top: 0; }
+.gd-urgent-strip { border-width: 2px; }
+.gd-urgent-strip .gd-notice-text > b { font-size: var(--gd-fs-lg); }
+.gd-nudge { padding: 8px 12px; }
+.gd-attention { display: grid; gap: 8px; margin: 0 0 12px; }
+.gd-attention .gd-notice + .gd-notice { margin-top: 0; }
+.gd-desk-alerts { display: grid; gap: 6px; margin: 10px 0 0; }
+#app .gd-desk-alert { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; width: 100%; min-height: 0; padding: 8px 10px; text-align: left; background: color-mix(in srgb, var(--gd-warn) 8%, var(--gd-bg-2)); border: 2px solid color-mix(in srgb, var(--gd-warn) 40%, transparent); border-radius: var(--gd-radius-sm); color: var(--gd-text); }
+#app .gd-desk-alert.gd-tier-urgent { background: color-mix(in srgb, var(--gd-bad) 10%, var(--gd-bg-2)); border-color: color-mix(in srgb, var(--gd-bad) 50%, transparent); }
+.gd-desk-alert > i { display: grid; place-items: center; width: 20px; height: 20px; font: 700 var(--gd-fs-md)/1 var(--gd-display); font-style: normal; color: var(--gd-bg); background: var(--gd-warn); border-radius: var(--gd-radius-sm); }
+.gd-desk-alert.gd-tier-urgent > i { background: var(--gd-bad); }
+.gd-desk-alert b { display: block; font: 700 var(--gd-fs-md)/1.35 var(--gd-body); overflow-wrap: anywhere; }
+.gd-desk-alert small { display: block; font: 400 var(--gd-fs-sm)/1.4 var(--gd-body); color: var(--gd-text-2); }
+.ib-group { padding: 6px 4px 2px; font: 700 var(--gd-fs-xs) var(--gd-body); letter-spacing: var(--gd-track-label); text-transform: uppercase; color: var(--gd-text-3); }
+.ib-group-0 { color: var(--gd-bad); }
+.ib-group-1 { color: var(--gd-warn); }
+#app .ib-page .ib-row.important { border-left-color: var(--gd-warn) !important; }
+.ib-filed { margin: 0 0 10px; font: 400 var(--gd-fs-sm)/1.45 var(--gd-body); color: var(--gd-text-2); }
+.ib-updates { display: grid; gap: 6px; margin: 12px 0; padding: 10px 12px; border: 2px solid var(--gd-border); border-radius: var(--gd-radius-sm); background: var(--gd-bg-2); }
+.ib-updates p { margin: 0; font: 400 var(--gd-fs-md)/1.45 var(--gd-body); color: var(--gd-text-2); }
+.ib-updates b { color: var(--gd-text); }
+.ib-updates small { color: var(--gd-text-3); font-size: var(--gd-fs-xs); }
+.ib-resolved { margin: 10px 0; font: 400 var(--gd-fs-md)/1.45 var(--gd-body); color: var(--gd-text-2); }
+.gd-notify-note { margin: 0 0 12px; padding: 10px 12px; border: 2px solid color-mix(in srgb, var(--gd-bad) 35%, transparent); border-radius: var(--gd-radius-sm); background: color-mix(in srgb, var(--gd-bad) 6%, var(--gd-surface)); }
+.gd-notify-note b { color: var(--gd-text); }
+.office-inbox-trigger.gd-bell.has-urgent { color: var(--gd-bad); border-color: var(--gd-bad) !important; }
+.office-inbox-trigger.gd-bell.has-urgent b { background: var(--gd-bad); color: var(--gd-bg); }
+.office-inbox-trigger.gd-bell.has-important b { background: var(--gd-warn); color: var(--gd-bg); }
+/* Strip and nudges read as one line on wide screens: text, then the buttons on the right. */
+@media (min-width: 900px) {
+  .gd-notify-host .gd-notice { grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; }
+  .gd-notify-host .gd-notice-icon { margin-top: 0; }
+  .gd-notify-host .gd-notice-actions { grid-column: 3; grid-row: 1; margin-top: 0; flex-wrap: nowrap; }
+}

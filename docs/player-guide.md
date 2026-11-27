@@ -35,6 +35,7 @@ Everything you need to run a club, one short chapter at a time. Each chapter end
 **Pro tips**
 
 - Inbox decisions show when they are due: answer within two rounds or option A is chosen for you. Urgent ones stop calendar simulation until you answer.
+- Everything is Urgent (blocks you or costs you soon), Important (significant, not blocking) or General. The bell and the Inbox chip count Urgent and Important items, and the inbox lists them first under Needs attention now. Reminders appear on the screen they concern: expiring deals on Contracts, offers on Market, an injured starter on Matchday. Settings → News & workflow has Quiet mode, contextual reminders and inbox categories; urgent items are never muted.
 - The header shows the date and week; the club overview always shows the next opponent.
 
 **Where to find it:** Schedule & calendar → Calendar · Club overview
