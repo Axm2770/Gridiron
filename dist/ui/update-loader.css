@@ -21,7 +21,7 @@ body.gd-pixel dialog.gd-uload {
   border: 0 !important;
   box-shadow: none !important;
   color: var(--gd-text);
-  font: 14px/1.45 var(--gd-body);
+  font: var(--gd-fs-lg)/1.45 var(--gd-body);
 }
 dialog.gd-uload:not([open]) { display: none; }
 /* The game page behind keeps its scroll position but shows no scrollbar while the loader is up. */
@@ -52,7 +52,7 @@ dialog.gd-uload::backdrop { background: var(--px-ink, var(--gd-bg)); }
   background: var(--gd-surface);
   border-top: calc(3px * var(--z)) solid var(--gd-border-strong);
   box-shadow: 0 calc(-4px * var(--z)) 0 var(--px-ink, #05070d);
-  font-size: calc(14px * var(--z));
+  font-size: round(down, calc(14px * var(--z)), 1px);
 }
 .gd-uload-hud-main, .gd-uload-hud-side { display: grid; gap: calc(6px * var(--z)); min-width: 0; }
 .gd-uload-bar { display: flex; align-items: center; gap: calc(12px * var(--z)); min-width: 0; }
@@ -60,8 +60,8 @@ dialog.gd-uload::backdrop { background: var(--px-ink, var(--gd-bg)); }
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 700 calc(11px * var(--z, 1)) var(--gd-body) !important;
-  letter-spacing: 0.08em;
+  font: 700 round(down, max(11px, calc(11px * var(--z, 1))), 1px) var(--gd-body);
+  letter-spacing: var(--gd-track-label);
   text-transform: uppercase;
   color: var(--gd-accent);
   white-space: nowrap;
@@ -69,20 +69,20 @@ dialog.gd-uload::backdrop { background: var(--px-ink, var(--gd-bg)); }
 .gd-uload-kicker i { width: 0.8em; height: 0.8em; background: currentColor; box-shadow: 0 0 0 2px var(--px-ink, transparent); animation: gd-uload-blink 1s steps(2, jump-none) infinite; }
 .gd-uload[data-tone="warn"] .gd-uload-kicker { color: var(--gd-warn); }
 .gd-uload[data-tone="warn"] .gd-uload-kicker i { animation: none; }
-.gd-uload-versions { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--gd-text-3); font-size: 12px; }
+.gd-uload-versions { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--gd-text-3); font-size: var(--gd-fs-sm); }
 :is(.gd-uload, .gd-uload-done) .gd-uload-versions b {
   padding: 1px 6px;
   border: 2px solid var(--gd-border-strong);
   background: var(--gd-bg-2);
   color: var(--gd-text-2);
-  font: 700 calc(11px * var(--z, 1)) var(--gd-body) !important;
+  font: 700 round(down, max(11px, calc(11px * var(--z, 1))), 1px) var(--gd-body);
   white-space: nowrap;
 }
 :is(.gd-uload, .gd-uload-done) .gd-uload-versions b:last-child { border-color: var(--gd-accent); color: var(--gd-accent); }
 .gd-uload h1.gd-uload-title {
   margin: 0;
-  font: 700 calc(26px * var(--z)) / 1.1 var(--gd-display) !important;
-  letter-spacing: 0.02em;
+  font: 700 var(--gd-fs-4xl) / 1.1 var(--gd-display);
+  letter-spacing: var(--gd-track-display);
   text-transform: uppercase;
   color: var(--gd-text);
   overflow: hidden;
@@ -90,10 +90,10 @@ dialog.gd-uload::backdrop { background: var(--px-ink, var(--gd-bg)); }
   white-space: nowrap;
 }
 .gd-uload[data-tone="warn"] .gd-uload-title { color: var(--gd-warn); }
-.gd-uload-tip { display: flex; gap: 10px; align-items: baseline; min-width: 0; margin: 0; color: var(--gd-text-2); font-size: max(13px, calc(13px * var(--z))); }
-:is(.gd-uload, .gd-uload-done) .gd-uload-tip span { flex: none; padding: 1px 6px; background: var(--gd-accent); color: var(--px-ink, #05070d); font: 700 calc(10px * var(--z)) var(--gd-body) !important; letter-spacing: 0.08em; text-transform: uppercase; }
+.gd-uload-tip { display: flex; gap: 10px; align-items: baseline; min-width: 0; margin: 0; color: var(--gd-text-2); font-size: round(down, max(13px, calc(13px * var(--z))), 1px); }
+:is(.gd-uload, .gd-uload-done) .gd-uload-tip span { flex: none; padding: 1px 6px; background: var(--gd-accent); color: var(--px-ink, #05070d); font: 700 round(down, max(11px, calc(11px * var(--z))), 1px) var(--gd-body); letter-spacing: var(--gd-track-label); text-transform: uppercase; }
 .gd-uload-tip em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gd-uload-error { margin: 0; padding: calc(8px * var(--z)) calc(10px * var(--z)); border: 2px solid var(--gd-warn); background: var(--gd-bg-2); color: var(--gd-text); font-size: max(13px, calc(13.5px * var(--z))); line-height: 1.45; }
+.gd-uload-error { margin: 0; padding: calc(8px * var(--z)) calc(10px * var(--z)); border: 2px solid var(--gd-warn); background: var(--gd-bg-2); color: var(--gd-text); font-size: round(down, max(13px, calc(13px * var(--z))), 1px); line-height: 1.45; }
 
 /* Five step chips: done (green), active (accent, blinking), waiting, stopped (flag yellow). */
 .gd-uload-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(4px * var(--z)); margin: 0; padding: 0; list-style: none; }
@@ -117,19 +117,19 @@ dialog.gd-uload::backdrop { background: var(--px-ink, var(--gd-bg)); }
   width: calc(16px * var(--z));
   height: calc(16px * var(--z));
   border: 2px solid var(--gd-border);
-  font: 700 calc(10px * var(--z)) / 1 var(--gd-body) !important;
+  font: 700 round(down, max(11px, calc(11px * var(--z))), 1px) / 1 var(--gd-body);
 }
 li[data-state="done"] .gd-uload-glyph { border-color: var(--gd-good); background: var(--gd-good); color: var(--px-ink, #05070d); }
 li[data-state="active"] .gd-uload-glyph { border-color: var(--gd-accent); color: var(--gd-accent); animation: gd-uload-blink 0.8s steps(2, jump-none) infinite; }
 li[data-state="error"] .gd-uload-glyph { border-color: var(--gd-warn); background: var(--gd-warn); color: var(--px-ink, #05070d); }
-.gd-uload-label { font-weight: 600; font-size: max(11px, calc(12px * var(--z))); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-uload-label { font-weight: 600; font-size: round(down, max(11px, calc(12px * var(--z))), 1px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gd-uload-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.gd-uload-steps small { grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: max(11px, calc(11px * var(--z))); color: var(--gd-text-3); font-variant-numeric: tabular-nums; }
+.gd-uload-steps small { grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: round(down, max(11px, calc(11px * var(--z))), 1px); color: var(--gd-text-3); font-variant-numeric: tabular-nums; }
 .gd-uload-steps small:empty { display: none; }
 /* The active step's detail is spelled out on the line under the chips. */
 .gd-uload-steps li[data-state="active"] small { display: none; }
 
-.gd-uload-now { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gd-text-2); font-size: max(12px, calc(12.5px * var(--z))); font-variant-numeric: tabular-nums; }
+.gd-uload-now { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gd-text-2); font-size: round(down, max(12px, calc(12px * var(--z))), 1px); font-variant-numeric: tabular-nums; }
 .gd-uload-meter { display: flex; align-items: center; gap: calc(10px * var(--z)); }
 .gd-uload-segs {
   flex: 1;
@@ -146,11 +146,11 @@ li[data-state="error"] .gd-uload-glyph { border-color: var(--gd-warn); backgroun
 :is(.gd-uload, .gd-uload-done) .gd-uload-pct {
   min-width: 4.2em;
   text-align: right;
-  font: 400 calc(12px * var(--z)) / 1 "Press Start 2P", var(--gd-display) !important;
+  font: 700 round(down, max(12px, calc(12px * var(--z))), 1px) / 1 var(--gd-display);
   color: var(--gd-text);
 }
 .gd-uload-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
-.gd-uload-actions button { min-height: calc(36px * var(--z)); font-size: max(13px, calc(13px * var(--z))); }
+.gd-uload-actions button { min-height: calc(36px * var(--z)); font-size: round(down, max(13px, calc(13px * var(--z))), 1px); }
 
 /* ------------------------------------------------ "Updated to vX.Y.Z" card after the restart */
 dialog.gd-uload-done,
@@ -184,8 +184,8 @@ body.gd-pixel dialog.gd-uload-done {
 .gd-uload-spark { animation: gd-uload-blink 0.9s steps(2, jump-none) infinite; }
 .gd-uload-spark.s1 { animation-delay: -0.3s; }
 .gd-uload-spark.s2 { animation-delay: -0.6s; }
-.gd-uload-done .gd-uload-done-body h2 { margin: 0 0 4px; font: 700 24px/1.1 var(--gd-display) !important; color: var(--gd-text); overflow-wrap: anywhere; }
-.gd-uload-done .gd-uload-done-body p { margin: 0; font-size: 13.5px; color: var(--gd-text-2); }
+.gd-uload-done .gd-uload-done-body h2 { margin: 0 0 4px; font: 700 var(--gd-fs-3xl)/1.1 var(--gd-display); color: var(--gd-text); overflow-wrap: anywhere; }
+.gd-uload-done .gd-uload-done-body p { margin: 0; font-size: var(--gd-fs-md); color: var(--gd-text-2); }
 .gd-uload-done .gd-uload-actions { padding: 0 16px; }
 .gd-uload-done .gd-uload-actions button { min-height: 36px; }
 .gd-uload-timer { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--gd-good); transform-origin: left; animation: gd-uload-timer linear forwards; }

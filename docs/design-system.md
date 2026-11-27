@@ -34,18 +34,83 @@ Use tokens, never hex values, in new CSS.
 | `--gd-shadow` | Raised surfaces (a hard 4px offset in the pixel theme). |
 | `--gd-display` | Titles: `h1`, `h2`, headline numbers. Pixelify Sans in the pixel theme. |
 | `--gd-body` | Everything else: body text, tables, labels, buttons. DM Sans. |
+| `--gd-fs-*`, `--gd-track-*` | Type scale and tracking (see "Type system"). |
+| `--gd-control-*`, `--gd-chip-h`, `--gd-frame*`, `--gd-space-*` | Control heights, chip height, frame widths, spacing (see "Controls"). |
 
 The pixel theme also maps the older variable families (`--bg`, `--panel`, `--line`, `--muted`, `--lime`, `--text`, `--office-*`, `--mint`, `--amber`, `--coral`, …) onto these tokens, so older screens share the palette. Don't add new variable families; add a `--gd-*` token if one is genuinely missing.
 
-## Typography
+## Type system
 
-- **Page title (`h1`)**: display face, uppercase, 24–34px.
-- **Panel title (`h2`)**: display face, 16–20px.
-- **Card heading (`h3`, `.gd-card-head h3`)**: body face, 11–13px, uppercase, letter-spaced, `--gd-text-2`.
-- **Body and tables**: body face, 13–14px, line-height 1.5.
-- **Captions (`small`, `.eyebrow`)**: body face, never under 11px.
+One product, two faces, nine sizes. The audit behind it (before/after numbers, screenshots and the
+browser check) is in [ui-audit.md](ui-audit.md); `test-ui-consistency.mjs` enforces it on every CSS
+file and inline style.
 
-Don't introduce other fonts. Bundled fonts live in `dist/assets/fonts` (SIL OFL 1.1).
+**Faces.** Only two, always through tokens:
+
+| Token | Pixel theme | Classic theme | Used for |
+| --- | --- | --- | --- |
+| `--gd-display` | Pixelify Sans (bundled, `assets/fonts`) | Barlow Condensed | Page and panel titles, headline and stat numbers, scoreboards, sidebar group headings. |
+| `--gd-body` | DM Sans | DM Sans | Everything read closely: body copy, tables, labels, buttons, chips, inputs. |
+
+Press Start 2P was retired in 0.33 (its sidebar counts, news kickers and loader steps now use
+Pixelify). Never write a family name in CSS: `font-family: var(--gd-display)` or `var(--gd-body)`.
+The pixel theme sets the page face once on `body`; there is no `!important` family override, so a
+module only has to name the role it wants.
+
+**Scale.** Every font size is a `--gd-fs-*` token (fixed px, so Pixelify's pixel grid lands on whole
+pixels — no `vw`-fluid sizes and no fractional sizes):
+
+| Token | Size | Role |
+| --- | --- | --- |
+| `--gd-fs-xs` | 11px | Label: uppercase captions, table headers, chips, eyebrows, small meta. The floor: nothing reads smaller. |
+| `--gd-fs-sm` | 12px | Meta and controls: secondary lines, buttons, tabs, breadcrumb. |
+| `--gd-fs-md` | 13px | Body: table cells, list rows, dialog copy. |
+| `--gd-fs-lg` | 14px | Reading: article text, notices, larger list titles. |
+| `--gd-fs-xl` | 16px | Panel title (Pixelify, uppercase), small stat numbers, scene copy. |
+| `--gd-fs-2xl` | 20px | Section title, dialog title, mid stat numbers. |
+| `--gd-fs-3xl` | 24px | Page title (title bar `h1`; 20px under 900px), stat-tile numbers. |
+| `--gd-fs-4xl` | 28px | Big numbers (OVR/POT badges, scoreboard), hero titles in scenes. |
+| `--gd-fs-5xl` | 40px | Hero numbers (results, ceremony figures). |
+
+**Roles.**
+
+- *Display* (`--gd-display`, 700, `--gd-track-display` 0.02em, uppercase for titles): `h1`, `h2`,
+  panel header bars, `.gd-stat b`, `.office-metrics b` and any big number. Numbers use
+  `font-variant-numeric: tabular-nums`.
+- *Label* (`--gd-body`, 11px, 700, uppercase, `--gd-track-label` 0.06em): `.eyebrow`, `th`,
+  chips, kicker lines. `--gd-track-wide` (0.12em) only for kickers and sidebar group headings.
+- *Body* (`--gd-body`, 400/500, 12–14px, line-height 1.5, no tracking).
+- *Weights*: 400, 500, 600, 700 only (Pixelify tops out at 700).
+- Unstyled `<small>` reads at 11px (pixel.css), never the browser's "smaller".
+
+**Exceptions** (listed in `test-ui-consistency.mjs`): 2D field sprites (`.athlete`, yard numbers,
+endzones) draw their own glyph sizes; the GRIDIRON wordmark; full-screen scenes (match intro, cinematic
+titles, broadcast banners, startup) may use hero sizes of 48px+ or a `clamp()` starting at 40px;
+the sidebar (`--nav-scale`), the update loader (`--z`) and the lineup board (`cqw`) scale with their
+box but go through `round(down, …, 1px)` with an 11px floor so text stays on whole pixels; sort
+arrows are `0.8em` glyphs. Canvas textures (stadium ribbons) pick the face from the theme.
+
+## Controls
+
+- **Buttons**: `<button>` is primary, `class="secondary"` for secondary actions, `class="small"` in
+  dense rows, `class="link"` for inline navigation. One primary button per group.
+- **Heights**: `--gd-control-sm` 28px (`button.small`, `.gd-btn`: rows, pagers, card actions),
+  `--gd-control-md` 34px (tabs, segmented controls, dialog footers, title-bar actions),
+  `--gd-control-lg` 40px (header toolbar). Button text is DM Sans 12px bold.
+- **Chips** (`.gd-chip` and the per-screen chip classes listed in pixel.css "Controls and chips"):
+  11px bold uppercase with label tracking, 20px tall (`--gd-chip-h`), 2px frame in the tone colour.
+- **Frames and shadows**: `--gd-frame` 2px for controls and chips, `--gd-frame-strong` 3px for panels
+  and dialogs; shadows are hard pixel offsets (`3px 3px 0` controls, `4px 4px 0` panels, `6px 6px 0`
+  dialogs) in `--px-ink`. Spacing steps: `--gd-space-1…6` = 4/8/12/16/24/32px.
+
+## Images and pixelation
+
+- Crests and photos (`img`) are resampled by `ui/pixel-theme.mjs` to a grid of 2×2 CSS-pixel blocks
+  (area-averaged, alpha snapped on/off) and drawn with `image-rendering: pixelated` — the same grid
+  as the 2px frames, on pages and in dialogs alike. Add `data-no-pixelate` to a container to opt out.
+- Pixel-art SVG (faces, sidebar icons) renders with `shape-rendering: crispEdges`; canvases (field,
+  stadium, loader) scale with `image-rendering: pixelated`.
+- No soft `drop-shadow`/blur filters on images in the pixel theme.
 
 ## Components
 
@@ -59,7 +124,6 @@ K.chip("Starter", "good");
 K.empty("No moves yet.");
 ```
 
-- **Buttons**: `<button>` is primary, `class="secondary"` for secondary actions, `class="small"` in dense rows, `class="link"` for inline navigation. One primary button per group.
 - **Tabs**: `.segmented` or `K.tabs`, with `role="tab"` and `aria-selected`.
 - **Tables**: wrap in `.scroll.f-table`; put numbers in `td.numeric`; highlight your club's row with `tr.me`.
 - **Status**: `K.chip(text, "good" | "warn" | "bad")` (classes `gd-chip gd-good` etc.); colour is never the only signal, so always add a word.

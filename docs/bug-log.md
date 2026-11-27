@@ -39,6 +39,10 @@ workable) · Low (cosmetic or rare)
 | BUG-021 | Expired contracts may be logged as releases | UI/UX | Low | Investigating | — |
 | BUG-022 | Live games: the opponent defense lined up in the user's own front and disguise shell | Gameplay | Medium | Verified | `test-adaptive-ai.mjs` |
 | BUG-023 | Engine call-vs-coverage matchups are extreme (deep shots ~13 yds/play, quick game vs man ~3) | Gameplay | Medium | Open | — |
+| BUG-024 | Fragmented type system: 49 font sizes, 75 tracking values, 3 faces, 351 `!important` type overrides, fluid fractional titles, invalid font shorthands | UI/UX | Medium | Verified | `test-ui-consistency.mjs` + browser check (docs/ui-audit.md) |
+| BUG-025 | Crests pixelated inconsistently: SVG mosaic broke outlines into dots on pages and did not render in dialogs | UI/UX | Medium | Verified | `test-ui-consistency.mjs` + browser check |
+| BUG-026 | Buttons, tabs and chips at dozens of different heights and fonts across screens | UI/UX | Low | Fixed (partly) | browser check (button/chip height histograms) |
+| BUG-027 | DM Sans and Barlow are loaded from Google Fonts; the desktop CSP blocks them, so the shipped app reads in the system font | UI/UX | Medium | Open | — |
 
 ## Bugs
 
@@ -361,4 +365,40 @@ workable) · Low (cosmetic or rare)
 - **Description:** Measured with the real engine (480 snaps per cell, four real-roster matchups, spot 35): a deep pass averages 9.5 yds against any zone and 20.9 against man coverage; play action 10.4 / 15.7; the quick game 6.7 against Cover 3 but 3.2 against man; a screen 6.4 against zone and −0.1 (5% success) against man. A user who calls "Deep pass" on every snap with "Repeat selected play" averaged 41–44 points a game against coordinators that never adapt.
 - **Mitigation (Phase 2):** the adaptive coordinators answer repeated deep shots with two-deep zone shells, which removes the man-coverage snaps the shots feed on: 41.0 → 37.7 points and 12.4 → 10.5 yds/play from Q1 to the second half (`test-adaptive-ai.mjs`). Deep shots cannot be pushed below ~9.5 yds/play without engine changes.
 - **Proposed solution:** a dedicated engine-balance pass (deep completion probability against zone depth, screen outcome against man) re-checked by `test-match-calibration`, `test-user-team-scoring` and `test-tactics-depth`.
+- **Status:** Open.
+### BUG-024 — Fragmented type system (sizes, tracking, faces and `!important` fights)
+
+- **System:** UI/UX · every stylesheet in `dist/`, `ui/pixel.css` typography block
+- **Severity / priority:** Medium / P2 (the whole game reads as several products).
+- **Category:** UI/UX
+- **Description:** The CSS declared 49 distinct px font sizes (including 10.5, 11.5, 12.5, 13.5px), 75 letter-spacing values and three faces (Pixelify Sans, DM Sans, Press Start 2P). `ui/pixel.css` forced DM Sans on every `span`/`b`/`div`/… with `!important`, so screens that wanted the display face fought back with `#app … !important` (351 `!important` type declarations). The same kind of number rendered in DM Sans on one screen and Pixelify on the next ("$31M" on the cap sheet vs the overview tiles); the page title used a `vw`-fluid size (25.9px at 1440 wide), which puts Pixelify's pixel grid on fractional pixels; the sidebar scaled text continuously (11.4px labels); two `font` shorthands were invalid and silently dropped (`kbd` fell back to the browser's monospace).
+- **Measured:** 198 distinct (family, size, weight, tracking, case) combinations and 5,079 off-scale or off-family text elements over 74 stops at 1440×900 (docs/ui-audit.md).
+- **Fix:** a token layer in `ui/design-system.css` (`--gd-fs-xs…5xl` = 11/12/13/14/16/20/24/28/40px, `--gd-track-display|label|wide`, control heights, frames, spacing); a one-off codemod snapped every size, tracking value, family and stray weight to the tokens; `pixel.css` now sets the body face once on `body` and defines display/label roles without `!important`, and all 387 `!important` type declarations were removed (an element-level computed-style diff before/after the removal changed 39 of 4,641 text elements, all onto scale steps). Page titles are a fixed 24px (20px on phones); scaled sizes (sidebar, loader, lineup board) go through `round(down, …, 1px)` with an 11px floor; Press Start 2P is retired; stadium textures pick the theme's display face; invalid shorthands fixed.
+- **Status:** Verified. `test-ui-consistency.mjs` rejects any size, face, tracking, weight or `!important` type declaration outside the system; the browser check finds 0 off-scale text in normal screens (docs/ui-audit.md).
+
+### BUG-025 — Crests pixelated inconsistently (mosaic dots on pages, smooth-jagged in dialogs)
+
+- **System:** UI/UX · `ui/pixel-theme.mjs`, `ui/pixel.css` image rules
+- **Severity / priority:** Medium / P3.
+- **Category:** UI/UX
+- **Description:** In the pixel theme every `img` went through an SVG filter that kept one sample per 3×3 cell and dilated it. On crests with thin outlines (Bills, Chargers) this produced scattered dots rather than pixel art. SVG filters don't render inside top-layer dialogs, so dialogs turned the filter off and showed the 500px PNG nearest-neighbour-downscaled instead: the same crest looked different on the league table and in the club profile.
+- **Fix:** the filter is gone. `pixel-theme.mjs` resamples each image once to a grid of 2×2 CSS-pixel blocks (area-averaged with high-quality smoothing, alpha snapped on/off), caches the result per source and size, and the image is drawn with `image-rendering: pixelated` — the same grid as the 2px frames, on pages and in dialogs. Switching to the classic theme restores the original sources. Cross-origin images are left as they are.
+- **Status:** Verified. `test-ui-consistency.mjs` (no mosaic filter, pixelation path present) and the browser check (every visible `img` renders pixelated with no filter; before/after crops in docs/ui-audit.md).
+
+### BUG-026 — Buttons, tabs and chips at many heights
+
+- **System:** UI/UX · per-screen stylesheets; shared rule in `ui/pixel.css` "Controls and chips"
+- **Severity / priority:** Low / P4.
+- **Category:** UI/UX
+- **Description:** Single-line text buttons came in 26–40px heights with 11–14px labels (e.g. Inbox categories 29px, News segments 28px, Analysis tabs 39px, Tactics tabs 40px); chips in 16 heights from 15 to 34px across ~20 chip classes.
+- **Fix:** three control heights (`--gd-control-sm` 28, `-md` 34, `-lg` 40) applied to `button.small`/`.gd-btn`, every tab and segmented strip, dialog footers and the header toolbar, all with 12px bold labels; one chip spec (11px bold uppercase, label tracking, 20px tall, 2px frame) shared by the common chip classes.
+- **Status:** Fixed (partly). Card-like buttons (scheme cards, roster rows) keep their own heights by design; a few rare one-off chips remain. Remaining heights are listed in docs/ui-audit.md.
+
+### BUG-027 — Body face depends on Google Fonts, which the desktop app blocks
+
+- **System:** UI/UX · `dist/style.css` (`@import` of fonts.googleapis.com), `desktop/protocol.cjs` CSP
+- **Severity / priority:** Medium / P2.
+- **Category:** UI/UX
+- **Description:** DM Sans (body) and Barlow Condensed (classic display) are not bundled; `style.css` imports them from fonts.googleapis.com. The desktop protocol serves every page with `style-src 'self' 'unsafe-inline'; font-src 'self' data:`, which blocks that stylesheet and its fonts, so the shipped desktop game renders body text in the fallback (Segoe UI on Windows, the system UI font on macOS), and the browser build does the same offline. Screenshots taken in a browser with network access show DM Sans, so the desktop app does not match them. Pixelify Sans is bundled and unaffected.
+- **Proposed fix:** bundle DM Sans (SIL OFL 1.1, variable TTF/WOFF2, ~100 KB) in `dist/assets/fonts` with its licence, declare it with `@font-face` next to Pixelify in `ui/pixel.css`/`design-system.css`, and drop the Google Fonts `@import`. Not done in this pass: it means downloading a third-party font file, which needs the user's go-ahead.
 - **Status:** Open.

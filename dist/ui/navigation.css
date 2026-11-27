@@ -3,10 +3,10 @@
 .breadcrumb-trail { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
 .breadcrumb-trail button, .breadcrumb-back {
   background: none; border: 0; padding: 2px 4px; color: var(--gd-text-2, #b6bde0);
-  font: 600 12px var(--gd-body, sans-serif); cursor: pointer; letter-spacing: 0.02em;
+  font: 600 var(--gd-fs-sm) var(--gd-body, sans-serif); cursor: pointer; letter-spacing: var(--gd-track-display);
 }
 .breadcrumb-trail button:hover { color: var(--gd-accent, #c7f45b); text-decoration: underline; }
-.breadcrumb-trail b { font-size: 12px; color: var(--gd-text, #edf2f2); }
+.breadcrumb-trail b { font-size: var(--gd-fs-sm); color: var(--gd-text, #edf2f2); }
 .breadcrumb-back {
   border: 1px solid var(--gd-border-strong, #44554d) !important; color: var(--gd-text, #edf2f2);
   padding: 4px 10px; margin-right: 4px;
@@ -14,73 +14,73 @@
 .breadcrumb-back:hover { color: var(--gd-accent, #c7f45b); }
 
 .nav-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
-.nav-tabs button { padding: 8px 14px; font-size: 13px; }
+.nav-tabs button { padding: 8px 14px; font-size: var(--gd-fs-md); }
 .nav-tabs button:not(.active) { background: var(--gd-surface, #182041); color: var(--gd-text-2, #b6bde0); }
 .nav-panel { margin-bottom: 16px; }
 .nav-panel .panel-head h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .nav-panel .panel-head .team-logo { width: 26px; height: 26px; }
-.nav-select { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--gd-text-2, #b6bde0); }
+.nav-select { display: flex; align-items: center; gap: 8px; font-size: var(--gd-fs-sm); color: var(--gd-text-2, #b6bde0); }
 .nav-select select { width: auto; min-width: 200px; padding: 7px 9px; }
 .nav-note { margin-top: 10px; }
 
 .nav-h2h-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .nav-h2h-stats > div { border: 1px solid var(--gd-border, #2e3a6e); padding: 12px 14px; background: var(--gd-bg-2, #131a33); }
-.nav-h2h-stats small { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gd-text-3, #91a0a7); }
-.nav-h2h-stats b { display: block; font-size: 26px; margin: 4px 0; font-variant-numeric: tabular-nums; }
-.nav-h2h-stats span { display: flex; gap: 4px; flex-wrap: wrap; font-size: 12px; color: var(--gd-text-2, #b6bde0); }
-.nav-result { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; font: 700 12px var(--gd-body, sans-serif); color: #0c1124; }
+.nav-h2h-stats small { display: block; font-size: var(--gd-fs-xs); font-weight: 700; letter-spacing: var(--gd-track-label); text-transform: uppercase; color: var(--gd-text-3, #91a0a7); }
+.nav-h2h-stats b { display: block; font-size: var(--gd-fs-3xl); margin: 4px 0; font-variant-numeric: tabular-nums; }
+.nav-h2h-stats span { display: flex; gap: 4px; flex-wrap: wrap; font-size: var(--gd-fs-sm); color: var(--gd-text-2, #b6bde0); }
+.nav-result { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; font: 700 var(--gd-fs-sm) var(--gd-body, sans-serif); color: #0c1124; }
 .nav-result.win { background: var(--gd-good, #4ee38a); }
 .nav-result.loss { background: var(--gd-bad, #ff5c5c); }
 .nav-result.tie { background: var(--gd-warn, #ffd23f); }
-.nav-team-link { display: inline-flex; align-items: center; gap: 8px; color: var(--gd-text, #edf2f2) !important; font-size: 13px !important; text-align: left; }
+.nav-team-link { display: inline-flex; align-items: center; gap: 8px; color: var(--gd-text, #edf2f2) !important; font-size: var(--gd-fs-md); text-align: left; }
 .nav-team-link .team-logo { width: 22px; height: 22px; }
 tr.me td { background: rgba(199, 244, 91, 0.06); }
 
 .nav-snapshot { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
 .nav-standings { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
-.nav-division h3 { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gd-text-2, #b6bde0); margin: 0 0 6px; }
-.nav-division table { font-size: 13px; }
+.nav-division h3 { font-size: var(--gd-fs-sm); letter-spacing: var(--gd-track-label); text-transform: uppercase; color: var(--gd-text-2, #b6bde0); margin: 0 0 6px; }
+.nav-division table { font-size: var(--gd-fs-md); }
 .nav-division th, .nav-division td { padding: 6px 8px; }
 .nav-leader { margin-bottom: 14px; }
-.nav-leader h3 { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gd-text-2, #b6bde0); margin: 0 0 6px; }
+.nav-leader h3 { font-size: var(--gd-fs-sm); letter-spacing: var(--gd-track-label); text-transform: uppercase; color: var(--gd-text-2, #b6bde0); margin: 0 0 6px; }
 .nav-leader-row {
   display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 8px;
   width: 100%; text-align: left; background: none !important; color: var(--gd-text, #edf2f2) !important;
   padding: 6px 4px !important; border: 0 !important; border-bottom: 1px solid var(--gd-border, #2e3a6e) !important; box-shadow: none !important;
 }
 .nav-leader-row > span { grid-row: span 2; color: var(--gd-text-3, #91a0a7); font-weight: 700; }
-.nav-leader-row b { font-size: 13px; }
-.nav-leader-row small { grid-column: 2; font-size: 11px; color: var(--gd-text-2, #b6bde0); }
-.nav-leader-row strong { grid-row: 1 / span 2; grid-column: 3; align-self: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+.nav-leader-row b { font-size: var(--gd-fs-md); }
+.nav-leader-row small { grid-column: 2; font-size: var(--gd-fs-xs); color: var(--gd-text-2, #b6bde0); }
+.nav-leader-row strong { grid-row: 1 / span 2; grid-column: 3; align-self: center; font-size: var(--gd-fs-lg); font-variant-numeric: tabular-nums; }
 .nav-moves article { padding: 8px 0; border-bottom: 1px solid var(--gd-border, #2e3a6e); }
-.nav-moves b { display: block; font-size: 13px; margin-top: 3px; }
-.nav-moves p { font-size: 12px; color: var(--gd-text-2, #b6bde0); margin: 4px 0 0; line-height: 1.5; }
+.nav-moves b { display: block; font-size: var(--gd-fs-md); margin-top: 3px; }
+.nav-moves p { font-size: var(--gd-fs-sm); color: var(--gd-text-2, #b6bde0); margin: 4px 0 0; line-height: 1.5; }
 .nav-moves + .link { margin-top: 10px; }
 .nav-more { margin-top: 16px; border: 1px solid var(--gd-border, #2e3a6e); padding: 0; }
-.nav-more > summary { cursor: pointer; padding: 12px 16px; font-weight: 700; font-size: 13px; list-style: none; display: flex; justify-content: space-between; }
+.nav-more > summary { cursor: pointer; padding: 12px 16px; font-weight: 700; font-size: var(--gd-fs-md); list-style: none; display: flex; justify-content: space-between; }
 .nav-more[open] > summary { border-bottom: 1px solid var(--gd-border, #2e3a6e); }
 .nav-more > :not(summary) { padding: 16px; }
 
 .nav-title-counts { display: flex; flex-wrap: wrap; gap: 10px; }
 .nav-title-counts span { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--gd-border, #2e3a6e); }
 .nav-title-counts .team-logo { width: 24px; height: 24px; }
-.nav-title-counts b { font-size: 16px; }
-.nav-title-counts small { font-size: 11px; color: var(--gd-text-2, #b6bde0); }
+.nav-title-counts b { font-size: var(--gd-fs-xl); }
+.nav-title-counts small { font-size: var(--gd-fs-xs); color: var(--gd-text-2, #b6bde0); }
 .nav-panel td .team-logo { width: 20px; height: 20px; }
 .nav-hof-stats span { display: inline-block; margin-right: 10px; white-space: nowrap; }
-.nav-hof-stats small { font-size: 11px; color: var(--gd-text-2, #b6bde0); }
+.nav-hof-stats small { font-size: var(--gd-fs-xs); color: var(--gd-text-2, #b6bde0); }
 .nav-fixture-h2h { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--gd-border, #2e3a6e); display: grid; gap: 8px; }
 .nav-fixture-h2h button { justify-self: start; }
 
-.profile-jumps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 0 0; font-size: 12px; }
-.profile-jumps > span { color: var(--gd-text-3, #91a0a7); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
-.profile-jumps .link { font-size: 12px; }
-.profile-subhead { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; margin: 16px 0 6px; }
-.profile-season-table { font-size: 12px; }
+.profile-jumps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 0 0; font-size: var(--gd-fs-sm); }
+.profile-jumps > span { color: var(--gd-text-3, #91a0a7); font-weight: 700; text-transform: uppercase; letter-spacing: var(--gd-track-label); font-size: var(--gd-fs-xs); }
+.profile-jumps .link { font-size: var(--gd-fs-sm); }
+.profile-subhead { font-size: var(--gd-fs-sm); letter-spacing: var(--gd-track-label); text-transform: uppercase; margin: 16px 0 6px; }
+.profile-season-table { font-size: var(--gd-fs-sm); }
 .profile-season-table th, .profile-season-table td { padding: 6px 8px; }
 .compact-production > div.current { outline: 2px solid var(--gd-accent, #c7f45b); }
 .profile-contract-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin-top: 14px; }
-.profile-contract-facts dt { font-size: 11px; color: var(--gd-text-3, #91a0a7); }
+.profile-contract-facts dt { font-size: var(--gd-fs-xs); color: var(--gd-text-3, #91a0a7); }
 .profile-contract-facts dd { margin: 2px 0 0; font-weight: 700; }
 
 @media (max-width: 1000px) { .nav-snapshot { grid-template-columns: 1fr; } }
@@ -105,13 +105,13 @@ body #breadcrumb .breadcrumb-back {
 /* Transactions log (League snapshot → Transactions, player profile → Contract). */
 .tx-filters { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px; }
 .tx-table td { vertical-align: top; }
-.tx-line { font-size: 12px; color: var(--gd-text-2, #a6b4bf); margin-top: 2px; }
-.tx-type { display: inline-block; padding: 2px 6px; font: 700 11px var(--gd-body, sans-serif); letter-spacing: 0.04em; white-space: nowrap; border: 1px solid currentColor; }
+.tx-line { font-size: var(--gd-fs-sm); color: var(--gd-text-2, #a6b4bf); margin-top: 2px; }
+.tx-type { display: inline-block; padding: 2px 6px; font: 700 var(--gd-fs-xs) var(--gd-body, sans-serif); letter-spacing: var(--gd-track-label); white-space: nowrap; border: 1px solid currentColor; }
 .tx-signed, .tx-claimed, .tx-drafted { color: var(--gd-good, #5be3a1); }
 .tx-traded { color: var(--gd-accent, #c7f45b); }
 .tx-released, .tx-waived { color: var(--gd-warn, #ffc85c); }
 .tx-retired, .tx-expired { color: var(--gd-text-3, #6f7f8b); }
-.tx-player { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.tx-player { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--gd-fs-md); }
 .tx-player small { color: var(--gd-text-3, #6f7f8b); }
 
 /* Player names linked automatically to the player hub (navigation-ui.mjs). */
@@ -124,7 +124,7 @@ body #breadcrumb .breadcrumb-back {
 .profile-role small { color: var(--gd-text-2, #b6bde0); }
 .profile-attrs { display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .profile-attr { display: inline-flex; align-items: center; gap: 6px; }
-.profile-role .link { justify-self: start; font-size: 12px; }
+.profile-role .link { justify-self: start; font-size: var(--gd-fs-sm); }
 
 /* ---- Page frame (presentation.mjs render wrapper) ------------------------------------------
    Title bar: the page name, then help and any real per-screen action on the right. The breadcrumb
@@ -137,9 +137,13 @@ body #breadcrumb .breadcrumb-back {
 #app > .gd-titlebar > div:not(.page-context):not(.title-actions) { min-width: 0; flex: 1 1 auto; }
 #app > .gd-titlebar h1 {
   flex: 1 1 auto; min-width: 0; margin: 0;
-  font-size: clamp(20px, 1.8vw, 26px) !important; line-height: 1.15 !important; letter-spacing: 0.02em;
+  font-size: var(--gd-fs-3xl); line-height: 1.15 !important; letter-spacing: var(--gd-track-display);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* Pixel theme: the page title is one fixed step of the type scale (24px; 20px on phones) so Pixelify
+   lands on whole pixels at every window width (BUG-024). */
+body.gd-pixel main > #app > .gd-titlebar h1 { font-size: var(--gd-fs-3xl); }
+@media (max-width: 900px) { body.gd-pixel main > #app > .gd-titlebar h1 { font-size: var(--gd-fs-2xl); } }
 #app > .gd-titlebar :is(.page-context, .title-actions) { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
 #app > .gd-titlebar .title-actions + .page-context { margin-left: 0; }
 #app > .gd-titlebar .title-actions .week { display: none; } /* the header clock already shows the week */
@@ -159,11 +163,11 @@ body.gd-pixel #app > .gd-titlebar h1::before {
 #app .fp-page .staff-hero.fp-dept { grid-template-columns: minmax(0, 1fr) !important; }
 #app .gd-actionbar { margin: 0 0 16px; }
 #app .gd-actionbar .f-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
-#app .settings-nav > button { padding: 11px 12px !important; font: 600 14px/1.2 var(--gd-body, sans-serif) !important; min-height: 0; }
-#app .settings-nav > button > span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; width: auto; }
+#app .settings-nav > button { padding: 11px 12px !important; font: 600 var(--gd-fs-lg)/1.2 var(--gd-body, sans-serif); min-height: 0; }
+#app .settings-nav > button > span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--gd-fs-lg); width: auto; }
 /* Footer: readable caption text and a flat text link instead of a 7px raised button. */
-main > footer, main > footer .footer-status { font: 500 11px var(--gd-body, sans-serif); letter-spacing: 0.02em; color: var(--gd-text-3, #536d90); }
-main > footer .footer-status button.link { margin-left: 12px; padding: 0; background: none; border: 0; box-shadow: none; font: 600 11px var(--gd-body, sans-serif); color: var(--gd-text-2, #a6bbd8); text-decoration: underline dotted; text-underline-offset: 3px; }
+main > footer, main > footer .footer-status { font: 500 var(--gd-fs-xs) var(--gd-body, sans-serif); letter-spacing: var(--gd-track-display); color: var(--gd-text-3, #536d90); }
+main > footer .footer-status button.link { margin-left: 12px; padding: 0; background: none; border: 0; box-shadow: none; font: 600 var(--gd-fs-xs) var(--gd-body, sans-serif); color: var(--gd-text-2, #a6bbd8); text-decoration: underline dotted; text-underline-offset: 3px; }
 main > footer .footer-status button.link:hover { color: var(--gd-accent, #c7f45b); }
 /* Long breadcrumbs (Records / Hall of Fame) shrink and ellipsize; the toolbar on the right never wraps. */
 main > header > #breadcrumb { flex: 1 1 auto; min-width: 0; overflow: hidden; }
@@ -175,7 +179,7 @@ main > header > div { flex: none; }
 main > header > div :is(button, .search-trigger) { white-space: nowrap; }
 #app .fp-page .staff-hero.fp-dept .fp-dept-meters { justify-content: flex-start !important; }
 #app .dv-head { align-items: center; }
-#app .settings-section > .settings-note { margin: 0 0 8px; font-size: 13px; color: var(--gd-text-2, #b6bde0); }
+#app .settings-section > .settings-note { margin: 0 0 8px; font-size: var(--gd-fs-md); color: var(--gd-text-2, #b6bde0); }
 
 /* Content width: panels fill the screen up to ~1800px, then the page centres instead of stretching. */
 main {
@@ -244,7 +248,7 @@ body.workspace-ready:not([data-route="Matchday"]) main > #app:not(:has(canvas, .
 /* Sidebar basics for the classic theme (ui/pixel.css restyles all of it in the pixel theme). */
 aside :is(#nav, .sidebar-settings) .px-icon { width: 17px; height: 17px; flex-shrink: 0; }
 aside #nav .nav-item > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-aside #nav .nav-chip { margin-left: auto; padding: 1px 5px; font-size: 10px; border: 1px solid currentColor; color: var(--gd-accent, var(--lime)); }
+aside #nav .nav-chip { margin-left: auto; padding: 1px 5px; font-size: var(--gd-fs-xs); border: 1px solid currentColor; color: var(--gd-accent, var(--lime)); }
 aside #nav .nav-chip.warn { color: var(--gd-warn, #e9b475); }
 aside #nav .nav-chip.live { color: var(--gd-bad, #f49b85); }
 aside #nav .nav-group > summary { justify-content: flex-start; gap: 6px; align-items: center; }
@@ -256,7 +260,7 @@ aside.nav-tight .brand { display: none; }
 .continue-button.live-now { display: inline-flex; align-items: center; gap: 6px; cursor: default; background: transparent; color: var(--gd-bad, #ff5c5c); border: 2px solid currentColor; box-shadow: none; font-weight: 700; }
 /* Settings → Follow franchises: 3×3 mosaic turns 16px crests into noise; show them crisp and larger. */
 body.gd-pixel #app .follow-team-grid img { width: 26px; height: 26px; filter: none; }
-#app .follow-team-grid > label { font-size: 13px; }
+#app .follow-team-grid > label { font-size: var(--gd-fs-md); }
 /* Sub-tab bars rendered in a <nav> (Calendar, League snapshot, Records) picked up the legacy sidebar
    `nav button.active` green; match the active tab of every other screen (chalk fill, ink text). */
 body.gd-pixel #app .nav-tabs button.active { background: var(--gd-text) !important; color: var(--gd-bg, #0b1218) !important; }

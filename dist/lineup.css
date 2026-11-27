@@ -34,7 +34,7 @@
   border: 1px solid transparent;
   border-radius: var(--gd-radius-sm);
   padding: 7px 12px;
-  font: 700 12px var(--gd-body);
+  font: 700 var(--gd-fs-sm) var(--gd-body);
   white-space: nowrap;
 }
 .lu-view-toggle button.active,
@@ -73,25 +73,25 @@ body.gd-pixel :is(.lu-view-toggle, .lu-units, .lu-pos-tabs) button.active { box-
 .lu-title b,
 .lu-title span {
   padding: 6px 10px;
-  font: 700 15px/1 var(--gd-display);
+  font: 700 var(--gd-fs-lg)/1 var(--gd-display);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--gd-track-label);
   white-space: nowrap;
 }
 .lu-title b { background: var(--lu-team, var(--team)); color: var(--lu-chalk); border-right: 2px solid var(--lu-ink); }
-.lu-title span { background: var(--gd-surface-strong); color: var(--gd-text-2); font-size: 13px; display: grid; place-items: center; }
+.lu-title span { background: var(--gd-surface-strong); color: var(--gd-text-2); font-size: var(--gd-fs-md); display: grid; place-items: center; }
 .lu-meta {
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--gd-fs-sm);
   color: var(--gd-text-3);
   white-space: nowrap;
 }
-.lu-meta b { color: var(--gd-text); font-family: var(--gd-display); font-size: 14px; }
+.lu-meta b { color: var(--gd-text); font-family: var(--gd-display); font-size: var(--gd-fs-lg); }
 .lu-close { margin-left: 2px; }
 .lu-formation { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 0 0 12px; }
-.lu-formation label { display: grid; gap: 4px; font-size: 11px; color: var(--gd-text-3); min-width: 160px; flex: 1 1 160px; }
+.lu-formation label { display: grid; gap: 4px; font-size: var(--gd-fs-xs); color: var(--gd-text-3); min-width: 160px; flex: 1 1 160px; }
 .lu-formation > button { flex: none; }
-.lu-formation p { margin: 0; font-size: 13px; color: var(--gd-text-2); flex: 1; }
+.lu-formation p { margin: 0; font-size: var(--gd-fs-md); color: var(--gd-text-2); flex: 1; }
 
 /* ------------------------------------------------------------ layout */
 .lu-layout {
@@ -101,7 +101,7 @@ body.gd-pixel :is(.lu-view-toggle, .lu-units, .lu-pos-tabs) button.active { box-
   align-items: start;
 }
 .lu-pitch { min-width: 0; }
-.lu-note { color: var(--gd-text-3); font-size: 12px; line-height: 1.45; margin: 8px 0 0; }
+.lu-note { color: var(--gd-text-3); font-size: var(--gd-fs-sm); line-height: 1.45; margin: 8px 0 0; }
 
 /* ------------------------------------------------------------ field */
 .lu-field {
@@ -134,7 +134,7 @@ body.gd-pixel :is(.lu-view-toggle, .lu-units, .lu-pos-tabs) button.active { box-
 .lu-sideline b {
   position: absolute;
   left: 50%;
-  font: 400 max(8px, 1.25cqw) / 1 "Press Start 2P", var(--gd-display);
+  font: 400 round(down, max(11px, 1.25cqw), 1px) / 1 var(--gd-display);
   color: var(--lu-chalk);
   opacity: 0.85;
   transform: translate(-50%, -50%) rotate(90deg);
@@ -152,8 +152,8 @@ body.gd-pixel :is(.lu-view-toggle, .lu-units, .lu-pos-tabs) button.active { box-
 .lu-fd { left: 4.2cqw; right: 4.2cqw; height: max(3px, 0.45cqw); background: var(--gd-warn); opacity: 0.9; }
 .lu-tag {
   padding: 0.35cqw 0.8cqw;
-  font: 700 max(10px, 1.15cqw) / 1 var(--gd-body);
-  letter-spacing: 0.08em;
+  font: 700 round(down, max(11px, 1.15cqw), 1px) / 1 var(--gd-body);
+  letter-spacing: var(--gd-track-label);
   color: var(--lu-chalk);
   background: var(--lu-ink);
   border: 2px solid var(--lu-chalk);
@@ -175,7 +175,7 @@ body.gd-pixel :is(.lu-view-toggle, .lu-units, .lu-pos-tabs) button.active { box-
 }
 .lu-endzone.flip { border-top: 0; border-bottom: max(3px, 0.45cqw) solid var(--lu-chalk); }
 .lu-endzone b {
-  font: 700 max(12px, 2.2cqw) / 1 var(--gd-display);
+  font: 700 round(down, max(12px, 2.2cqw), 1px) / 1 var(--gd-display);
   letter-spacing: 0.5em;
   margin-right: -0.5em;
   text-transform: uppercase;
@@ -222,26 +222,26 @@ body.gd-pixel .lu-board .lu-tok {
   min-width: 0;
   padding: 0.25cqw 0;
   text-align: center;
-  font: 700 max(11px, 1.9cqw) / 1 var(--gd-display);
+  font: 700 round(down, max(11px, 1.9cqw), 1px) / 1 var(--gd-display);
   color: var(--lu-team-2, var(--lu-chalk));
   background: var(--lu-team, var(--team));
   border: max(1px, 0.18cqw) solid var(--lu-ink);
 }
 .lu-tok-name {
-  font: 700 max(11px, 1.5cqw) / 1.15 var(--gd-body);
-  letter-spacing: -0.01em;
+  font: 700 round(down, max(11px, 1.5cqw), 1px) / 1.15 var(--gd-body);
+  letter-spacing: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .lu-tok-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.3cqw; min-width: 0; }
-.lu-tok-meta i { font: 700 max(10px, 1.2cqw) / 1 var(--gd-body); font-style: normal; letter-spacing: 0.04em; color: var(--gd-text-2); white-space: nowrap; }
+.lu-tok-meta i { font: 700 round(down, max(11px, 1.2cqw), 1px) / 1 var(--gd-body); font-style: normal; letter-spacing: var(--gd-track-label); color: var(--gd-text-2); white-space: nowrap; }
 .lu-ovr {
   display: inline-grid;
   place-items: center;
   min-width: 2.6em;
   padding: 0.15em 0.3em;
-  font: 700 max(11px, 1.3cqw) / 1 var(--gd-display);
+  font: 700 round(down, max(11px, 1.3cqw), 1px) / 1 var(--gd-display);
   color: var(--lu-ink);
   background: var(--gd-text-2);
   border: 1px solid var(--lu-ink);
@@ -297,8 +297,8 @@ body.gd-pixel .lu-board .lu-tok.lu-drop-over,
 .lu-ghost.bad { border-color: var(--gd-text-3); opacity: 0.85; }
 .lu-ghost-face .gd-pixel-face { width: 34px !important; height: 34px !important; }
 .lu-ghost-face svg { display: block; width: 100%; height: 100%; }
-.lu-ghost-text b { display: block; font: 700 13px/1.1 var(--gd-display); text-transform: uppercase; }
-.lu-ghost-text small { font-size: 11px; color: var(--gd-text-2); }
+.lu-ghost-text b { display: block; font: 700 var(--gd-fs-md)/1.1 var(--gd-display); text-transform: uppercase; }
+.lu-ghost-text small { font-size: var(--gd-fs-xs); color: var(--gd-text-2); }
 
 @media (prefers-reduced-motion: no-preference) {
   .lu-tok { transition: transform 0.08s steps(2); }
@@ -323,8 +323,8 @@ body.gd-pixel .lu-board .lu-tok.lu-drop-over,
   box-shadow: 3px 3px 0 var(--lu-ink);
 }
 .lu-pos-tabs { display: flex; width: 100%; box-sizing: border-box; }
-.lu-pos-tabs button { flex: 1; padding: 6px 4px; display: inline-flex; align-items: baseline; justify-content: center; gap: 3px; font-family: var(--gd-display); font-size: 13px; }
-.lu-pos-tabs button small { font: 700 10px var(--gd-body); opacity: 0.7; }
+.lu-pos-tabs button { flex: 1; padding: 6px 4px; display: inline-flex; align-items: baseline; justify-content: center; gap: 3px; font-family: var(--gd-display); font-size: var(--gd-fs-md); }
+.lu-pos-tabs button small { font: 700 var(--gd-fs-xs) var(--gd-body); opacity: 0.7; }
 .lu-sel {
   display: flex;
   align-items: flex-start;
@@ -337,16 +337,16 @@ body.gd-pixel .lu-board .lu-tok.lu-drop-over,
 }
 .lu-sel.idle { border-color: var(--gd-border); border-left-color: var(--lu-team, var(--team)); }
 .lu-sel > div { min-width: 0; }
-.lu-kicker { display: block; font: 700 11px/1.2 var(--gd-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gd-accent); }
+.lu-kicker { display: block; font: 700 var(--gd-fs-xs)/1.2 var(--gd-body); letter-spacing: var(--gd-track-label); text-transform: uppercase; color: var(--gd-accent); }
 .lu-sel.idle .lu-kicker { color: var(--gd-text-2); }
-.lu-sel h3 { margin: 3px 0 2px; font: 700 18px/1.15 var(--gd-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }
-.lu-sel small { display: block; font-size: 12px; color: var(--gd-text-2); line-height: 1.4; }
-.lu-sel .link { font-size: 12px; padding: 0; }
+.lu-sel h3 { margin: 3px 0 2px; font: 700 var(--gd-fs-xl)/1.15 var(--gd-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }
+.lu-sel small { display: block; font-size: var(--gd-fs-sm); color: var(--gd-text-2); line-height: 1.4; }
+.lu-sel .link { font-size: var(--gd-fs-sm); padding: 0; }
 .lu-label {
   display: flex;
   justify-content: space-between;
-  font: 700 11px var(--gd-body);
-  letter-spacing: 0.08em;
+  font: 700 var(--gd-fs-xs) var(--gd-body);
+  letter-spacing: var(--gd-track-label);
   text-transform: uppercase;
   color: var(--gd-text-3);
 }
@@ -382,15 +382,15 @@ body.gd-pixel .lu-board .lu-row.lu-drop-over { border-style: solid !important; b
 .lu-row-name { min-width: 0; }
 .lu-row-name b,
 .lu-row-name small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lu-row-name b { font-size: 13px; }
-.lu-row-name small { color: var(--gd-text-3); font-size: 11px; }
-.lu-row .lu-ovr { font-size: 13px; min-width: 30px; }
+.lu-row-name b { font-size: var(--gd-fs-md); }
+.lu-row-name small { color: var(--gd-text-3); font-size: var(--gd-fs-xs); }
+.lu-row .lu-ovr { font-size: var(--gd-fs-md); min-width: 30px; }
 .lu-row .lu-pips { height: 6px; align-self: center; gap: 2px; }
-.lu-rank { font: 700 12px var(--gd-display); color: var(--gd-text-3); text-align: center; }
+.lu-rank { font: 700 var(--gd-fs-sm) var(--gd-display); color: var(--gd-text-3); text-align: center; }
 .lu-row-tag {
-  font: 700 11px var(--gd-body);
+  font: 700 var(--gd-fs-xs) var(--gd-body);
   font-style: normal;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--gd-track-label);
   text-transform: uppercase;
   text-align: center;
   padding: 3px 4px;
@@ -408,8 +408,8 @@ body.gd-pixel .lu-board .lu-row.lu-drop-over { border-style: solid !important; b
 .lu-row-name .cond-warn { color: var(--gd-warn); }
 .lu-row-name .cond-bad { color: var(--gd-bad); }
 .lu-row.out small { color: var(--gd-bad); }
-.lu-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 700 12px var(--gd-display); color: var(--gd-text-2); }
-.lu-empty { color: var(--gd-text-3); font-size: 12px; padding: 6px 2px; }
+.lu-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 700 var(--gd-fs-sm) var(--gd-display); color: var(--gd-text-2); }
+.lu-empty { color: var(--gd-text-3); font-size: var(--gd-fs-sm); padding: 6px 2px; }
 .lu-pos-tag {
   display: inline-grid;
   place-items: center;
@@ -417,10 +417,10 @@ body.gd-pixel .lu-board .lu-row.lu-drop-over { border-style: solid !important; b
   padding: 2px 4px;
   background: var(--gd-surface-strong);
   border: 1px solid var(--gd-border-strong);
-  font: 700 11px var(--gd-display);
-  letter-spacing: 0.06em;
+  font: 700 var(--gd-fs-xs) var(--gd-display);
+  letter-spacing: var(--gd-track-label);
 }
-.lu-status { font-size: 12px; color: var(--gd-text-2); }
+.lu-status { font-size: var(--gd-fs-sm); color: var(--gd-text-2); }
 .lu-status.good { color: var(--gd-good); }
 .lu-status.bad { color: var(--gd-bad); }
 td.cond-warn { color: var(--gd-warn); }
@@ -512,12 +512,12 @@ th.sorted .th-sort i { opacity: 1; }
   .lu-slot-row.selected { border-color: var(--gd-accent) !important; }
   .lu-slot-row .gd-pixel-face { width: 30px !important; height: 30px !important; }
   .lu-slot-row .gd-pixel-face svg { display: block; width: 100%; height: 100%; }
-  .lu-face-empty { width: 26px; height: 26px; font-size: 16px; }
+  .lu-face-empty { width: 26px; height: 26px; font-size: var(--gd-fs-xl); }
 }
 
 /* ------------------------------------------------------------ picker extras */
 .lu-ovr-cell { display: inline-flex; align-items: center; gap: 3px; }
-.lu-delta { font: 700 11px/1 var(--gd-display); font-style: normal; padding: 2px 3px; border: 1px solid currentColor; min-width: 22px; text-align: center; }
+.lu-delta { font: 700 var(--gd-fs-xs)/1 var(--gd-display); font-style: normal; padding: 2px 3px; border: 1px solid currentColor; min-width: 22px; text-align: center; }
 .lu-delta.up { color: var(--gd-good); }
 .lu-delta.down { color: var(--gd-bad); }
 .lu-delta.even { color: var(--gd-text-3); }
@@ -526,25 +526,25 @@ th.sorted .th-sort i { opacity: 1; }
 .lu-sel.has-face > .gd-pixel-face { width: 44px !important; height: 44px !important; border: 2px solid var(--lu-ink); background: var(--lu-team-3, var(--gd-bg-2)); }
 .lu-sel.has-face > .gd-pixel-face svg { display: block; width: 100%; height: 100%; }
 .lu-sel-stats { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 2px 0; }
-.lu-sel-stats .lu-ovr { font-size: 13px; }
+.lu-sel-stats .lu-ovr { font-size: var(--gd-fs-md); }
 .lu-sel-stats .lu-pips { width: 40px; height: 7px; gap: 2px; align-self: center; }
 .lu-sel-stats small { display: inline; }
 /* Matchday formation controls: compact pixel selects in one row. */
-.lu-board .lu-formation label { flex: 0 1 220px; min-width: 150px; font: 700 11px var(--gd-body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gd-text-3); }
-.lu-board .lu-formation select { display: block; width: 100%; margin-top: 4px; height: 34px; padding: 4px 8px; font: 700 13px var(--gd-body); color: var(--gd-text); background: var(--gd-bg-2); border: 2px solid var(--gd-border-strong); }
+.lu-board .lu-formation label { flex: 0 1 220px; min-width: 150px; font: 700 var(--gd-fs-xs) var(--gd-body); letter-spacing: var(--gd-track-label); text-transform: uppercase; color: var(--gd-text-3); }
+.lu-board .lu-formation select { display: block; width: 100%; margin-top: 4px; height: 34px; padding: 4px 8px; font: 700 var(--gd-fs-md) var(--gd-body); color: var(--gd-text); background: var(--gd-bg-2); border: 2px solid var(--gd-border-strong); }
 .lu-board .lu-formation > button { margin-left: auto; }
-.lu-board .lu-formation > p { margin: 0; font-size: 13px; color: var(--gd-text-2); }
+.lu-board .lu-formation > p { margin: 0; font-size: var(--gd-fs-md); color: var(--gd-text-2); }
 .touch-lineup:has(> .lu-board) { border: 0 !important; background: transparent !important; overflow: visible; border-radius: 0; }
 
 /* Matchday: formation selects sit in the title bar on their own row, labels kept for screen readers. */
 .lu-bar .lu-formation { flex: 1 1 auto; margin: 0; align-items: center; flex-wrap: nowrap; min-width: 0; }
-.lu-board .lu-bar .lu-formation label { font-size: 0 !important; letter-spacing: 0; flex: 0 1 190px; min-width: 120px; margin: 0; }
-.lu-board .lu-bar .lu-formation > p { font-size: 12px; }
+.lu-board .lu-bar .lu-formation label { font-size: 0; letter-spacing: 0; flex: 0 1 190px; min-width: 120px; margin: 0; }
+.lu-board .lu-bar .lu-formation > p { font-size: var(--gd-fs-sm); }
 .lu-board .lu-bar .lu-formation > button { margin-left: 0; order: 9; }
-.lu-board .lu-bar .lu-formation select { margin-top: 0; font-size: 13px; }
+.lu-board .lu-bar .lu-formation select { margin-top: 0; font-size: var(--gd-fs-md); }
 .lu-board[data-lu-board="match"] .lu-sel.has-face { grid-template-columns: 36px minmax(0, 1fr) auto; padding: 6px 8px; }
 .lu-board[data-lu-board="match"] .lu-sel.has-face > .gd-pixel-face { width: 36px !important; height: 36px !important; }
-.lu-board[data-lu-board="match"] .lu-sel h3 { font-size: 16px; margin: 1px 0; }
+.lu-board[data-lu-board="match"] .lu-sel h3 { font-size: var(--gd-fs-xl); margin: 1px 0; }
 .lu-board[data-lu-board="match"] .lu-sel .link { display: none; }
 .lu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .lu-board .lu-pick { position: relative; display: block; flex: 0 1 190px; min-width: 120px; }
@@ -566,9 +566,9 @@ th.sorted .th-sort i { opacity: 1; }
 }
 
 /* Card names: one step down for long surnames, a second step only for very long ones. */
-.lu-tok-name.sm { font-size: max(10.5px, 1.3cqw); }
-.lu-tok-name.xs { font-size: max(10px, 1.12cqw); letter-spacing: -0.02em; }
-.lu-row-name b { font-size: 12.5px; letter-spacing: -0.01em; }
+.lu-tok-name.sm { font-size: round(down, max(11px, 1.3cqw), 1px); }
+.lu-tok-name.xs { font-size: round(down, max(11px, 1.12cqw), 1px); letter-spacing: 0; }
+.lu-row-name b { font-size: var(--gd-fs-sm); letter-spacing: 0; }
 .lu-row-tag { padding: 3px 2px; }
 /* Short windows (the live match at ~720px tall can't fit under the scoreboard anyway): size the
    field from the column width so cards stay readable; the page scrolls instead. */
@@ -576,9 +576,9 @@ th.sorted .th-sort i { opacity: 1; }
   .lu-board[data-lu-board="match"] .lu-field { width: calc(100% - 11px); }
 }
 @media (max-width: 1380px) {
-  .lu-row-name b { font-size: 12px; }
+  .lu-row-name b { font-size: var(--gd-fs-sm); }
 }
 @container (max-width: 660px) {
   .lu-tok-name { margin-inline: -0.15cqw; }
-  .lu-tok-name.sm, .lu-tok-name.xs { letter-spacing: -0.035em; }
+  .lu-tok-name.sm, .lu-tok-name.xs { letter-spacing: 0; }
 }
