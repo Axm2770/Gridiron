@@ -7,6 +7,7 @@ import {
 } from "./career-systems.mjs";
 import { recordRound } from "./records.mjs";
 import { recordMatchups } from "./matchups.mjs";
+import { recordScouting } from "./adaptive-ai.mjs";
 import { freezeAwards } from "./awards.mjs";
 import {
   processRumors,
@@ -104,6 +105,8 @@ export function finishRound(s, results) {
       }
   }
   recordMatchups(s, games, roundInfo);
+  // Opponents keep film of the user's tendencies for their next meeting (adaptive-ai.mjs).
+  recordScouting(s, results);
   processDevelopment(s, results);
   recordRound(s, results, roundInfo);
   processCoachRound(s, results, roundInfo);

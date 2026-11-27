@@ -1,3 +1,4 @@
+import { peakAge } from "./age-curve.mjs";
 import { identitySeed } from "./newgens.mjs";
 const clamp = (v, min = 1, max = 99) =>
   Math.max(min, Math.min(max, Math.round(v)));
@@ -286,20 +287,7 @@ export function ensureCareerRatings(s) {
 }
 export function developPlayer(p, year, coach = 0) {
   const r = ensurePlayerRatings(p),
-    peak =
-      {
-        QB: 29,
-        RB: 25,
-        WR: 27,
-        TE: 28,
-        OL: 29,
-        DL: 28,
-        LB: 27,
-        CB: 26,
-        S: 28,
-        K: 32,
-        P: 32,
-      }[p.pos] || 27;
+    peak = peakAge(p.pos, 27); // BUG-011: shared table (age-curve.mjs)
   const talent =
     p.development === "Star" ? 2 : p.development === "Impact" ? 1 : 0;
   const delta =

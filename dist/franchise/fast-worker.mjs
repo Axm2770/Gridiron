@@ -8,6 +8,7 @@ import {
 } from "../engine/sim-targets.mjs";
 import { applyExecution } from "../engine/rules.mjs";
 import { manualCall, withPossessionTempo, offenseSnap, defenseSnap, onsideKick, snapRoll, matchPersonnel, counterStyle } from "./play-calling.mjs";
+import { initScout, adaptiveDefense, adaptiveOffense, scoutAfterSnap } from "./adaptive-ai.mjs";
 // Game-plan inputs for one snap override the original defaults (see play-calling.mjs).
 const withSnap = (input, snap) => Object.assign(input, snap);
 // Scheme fit: a small rating change for the user's players by position (tactics.mjs schemeBoost).
@@ -69,6 +70,9 @@ export function simulateGame(job) {
   ]);
   // Halftime directives belong to the user's club; CPU-vs-CPU games never inherit them.
   const userGame = m.a === job.userTeam || m.b === job.userTeam;
+  // The opponent's coordinators keep a scouting memory of the user's tendencies (adaptive-ai.mjs).
+  // A live game continued here already carries it; `adaptive: false` is a test switch.
+  if (userGame && job.adaptive !== false) initScout(m, job.userTeam, job.scoutPrior);
   while (!plan.reached(m, plays) && plays < 500) {
     if (m.halftime) {
       resumeSimulatedHalftime(m, {
@@ -91,6 +95,11 @@ export function simulateGame(job) {
         plan: own ? gamePlan : null,
       });
     let call = manual || o.call;
+    // Adaptation: the opponent's DC answers the user's offensive tendencies with a look, its OC
+    // answers the user's defensive tendencies with a call. Both are null for CPU-vs-CPU games.
+    const adaptDef = own ? adaptiveDefense(m) : null,
+      adaptOff = userDefends ? adaptiveOffense(m, call) : null;
+    if (adaptOff) call = adaptOff.call;
     const formation = own ? (o.fixed && !manual ? o.formation : m.offense || o.formation) : "Shotgun spread",
       snapInputs = own
         ? {
@@ -103,6 +112,7 @@ export function simulateGame(job) {
           : {};
     // The opponent's staff answers the user's personnel and formation with its own front.
     if (own) Object.assign(snapInputs, matchPersonnel(snapInputs.formation, snapInputs.personnel));
+    if (adaptDef) Object.assign(snapInputs, { coverage: adaptDef.coverage, front: adaptDef.front, shell: adaptDef.shell });
     delete snapInputs.pkg;
     const before = m;
     if (
@@ -128,7 +138,7 @@ export function simulateGame(job) {
         (m.engine.nextSeed ?? m.engine.seed + Math.imul(serial, 2654435761)) >>>
         0;
     delete m.engine.nextSeed;
-    let exec = simulateExecution(withSnap({
+    const input = withSnap({
       seed: playSeed,
       playId: `quick-${m.engine.seed}-${serial}`,
       spot: m.spot,
@@ -146,7 +156,8 @@ export function simulateGame(job) {
       offensePlayers: teams[m.poss],
       defensePlayers: teams[1 - m.poss],
       capture: false,
-    }, snapInputs));
+    }, snapInputs);
+    let exec = simulateExecution(input);
     let team = m.poss === 0 ? m.a : m.b,
       r = exec.result,
       q = exec.actors[0],
@@ -247,6 +258,7 @@ export function simulateGame(job) {
       own && !manual ? o.tempo : undefined,
     );
     if (own && gamePlan) onsideKick(before, m, before.poss, gamePlan.onside, snapRoll(before, 31));
+    scoutAfterSnap(m, before, { userOffense: own, call, look: input, adapt: adaptDef || adaptOff, result: r });
     if (m.events[0]?.highlight) highlights.unshift({ ...m.events[0] });
     lastExecution = exec;
     delete m.last.execution;

@@ -1,3 +1,4 @@
+import { peakAge } from "./age-curve.mjs";
 import { random, clamp } from "../engine/random.mjs";
 import { identitySeed } from "./newgens.mjs";
 import { ensurePlayerRatings, refreshPlayerRating } from "./ratings.mjs";
@@ -11,20 +12,7 @@ export const FOCUSES = {
 };
 export const LOADS = { Light: 0.55, Normal: 1, Intensive: 1.45 };
 const round = (n) => Math.round(n * 1000) / 1000;
-const peak = (p) =>
-  ({
-    QB: 29,
-    RB: 25,
-    WR: 27,
-    TE: 28,
-    OL: 29,
-    DL: 28,
-    LB: 27,
-    CB: 26,
-    S: 28,
-    K: 32,
-    P: 32,
-  })[p.pos] || 28;
+const peak = (p) => peakAge(p.pos, 28); // BUG-011: shared table (age-curve.mjs)
 const relevant = (p) =>
   ({
     QB: ["throwAccuracyShort", "throwAccuracyMid", "awareness"],

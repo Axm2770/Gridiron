@@ -5,11 +5,13 @@
 // written when a player changes clubs), and older saves fall back to the transaction log or
 // an estimate from experience and loyalty.
 import { roster } from "./state.mjs";
+import { marketPeakAges } from "./age-curve.mjs";
 import { reputationView } from "./reputation.mjs";
 import { playerAwards } from "./player-catalog.mjs";
 
 // Age at which each position usually peaks; value falls away after it.
-export const PEAK_AGE = { QB: 31, RB: 26, WR: 28, TE: 28, OL: 30, DL: 28, LB: 28, CB: 28, S: 29, K: 34, P: 34 };
+// BUG-011: derived from the development curve (age-curve.mjs) instead of a separate table.
+export const PEAK_AGE = marketPeakAges();
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const leaderScore = (p) => (p.persona?.leadership ?? 0.5) + (p.age || 25) / 50;

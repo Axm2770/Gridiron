@@ -392,6 +392,24 @@ body.gd-pixel #modal .interview-option small { font-size: 12px; color: var(--gd-
 #modal .pg-play { display: grid; grid-template-columns: 52px auto minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 5px 8px; background: var(--gd-bg-2); border-left: 3px solid var(--gd-border-strong); font-size: 12.5px; }
 #modal .pg-play.me { border-left-color: var(--gd-accent); }
 #modal .pg-play.empty { grid-template-columns: 1fr; color: var(--gd-text-3); }
+/* How they adapted (franchise/adaptive-ai.mjs) */
+#modal .pg-adapt-prior { margin: 0; font-size: 12.5px; color: var(--gd-text-2); }
+#modal .pg-preds { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+#modal .pg-pred { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 6px 8px; background: var(--gd-bg-2); border: 1px solid var(--gd-border); font-size: 12px; }
+#modal .pg-pred span { color: var(--gd-text-3); text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
+#modal .pg-pred b { font: 700 13px var(--gd-display) !important; text-transform: uppercase; }
+#modal .pg-pred b.good { color: var(--gd-good); } #modal .pg-pred b.warn { color: var(--gd-warn); } #modal .pg-pred b.bad { color: var(--gd-bad); }
+#modal .pg-pred small { grid-column: 1 / -1; color: var(--gd-text-2); }
+#modal .pg-adapt-notes { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; list-style: none; }
+#modal .pg-adapt-notes li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 7px; padding: 5px 8px; background: var(--gd-bg-2); border-left: 3px solid var(--gd-bad); font-size: 12.5px; }
+#modal .pg-adapt-notes li.good { border-left-color: var(--gd-good); }
+#modal .pg-adapt-notes li:not(:has(time)) { grid-template-columns: 1fr; }
+#modal .pg-adapt-notes time { font: 600 12px var(--gd-display); color: var(--gd-text-3); }
+#modal .pg-adapt-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+#modal .pg-adapt-table th { padding: 4px 8px; text-align: left; font: 700 11px var(--gd-body) !important; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gd-text-3); }
+#modal .pg-adapt-table td { padding: 4px 8px; border-top: 1px solid var(--gd-border); color: var(--gd-text-2); }
+#modal .pg-adapt-table small { color: var(--gd-text-3); }
+@media (max-width: 640px) { #modal .pg-preds { grid-template-columns: minmax(0, 1fr); } }
 #modal .pg-play time { font: 600 11px var(--gd-body); color: var(--gd-text-3); white-space: nowrap; }
 #modal .pg-abbr { padding: 0 4px; font: 700 11px/1.5 var(--gd-body); border: 1px solid var(--gd-border-strong); color: var(--gd-text-2); }
 #modal .pg-text { min-width: 0; line-height: 1.35; color: var(--gd-text); }

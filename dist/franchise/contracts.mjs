@@ -5,7 +5,7 @@ import {
   fanReaction,
 } from "./career-systems.mjs";
 import { consumeBoardPermit, isBlockbuster } from "./boardroom.mjs";
-import { signingFactors } from "./market.mjs";
+import { signingFactors, evaluateTrade, executeTrade } from "./market.mjs";
 import { roleBlocker, rosterFull, capShortfall, blockerText, liveFixes } from "./blockers.mjs";
 import {
   MILLION,
@@ -277,100 +277,28 @@ export function tag(s, id, type) {
   if (capLedger(s).room < 0) throw Error("Tag would exceed next year’s cap.");
   log(s, "Tag applied", `${type} tender offered to ${p.name}.`, "club", { kind: "transaction", type: "tag", incoming: [playerSnap(p)], terms: [{ label: "Tender", value: type }, { label: "Salary", value: capMillions(value) }] });
 }
+// BUG-009: the one-for-one quick trade used its own value formula (ovr + (29 - age) x 0.8) and
+// its own windows (it blocked Tampering but allowed trades during a live draft), so the same swap
+// could be accepted here and refused on the trade desk. It is now a thin adapter over the desk:
+// market.evaluateTrade decides (full factor model, tradeBlockers windows, cap and roster checks)
+// and market.executeTrade moves the players.
 export function trade(s, id, other, targetId) {
-  if (
-    s.phase === "playoffs" ||
-    (s.phase === "offseason" && s.franchise.market.phase === "Tampering")
-  )
-    throw Error("Player trades reopen with the new league year.");
-  if (s.live) throw Error("Finish the live game before trade talks.");
-  requireRole(s, "roster");
-  if (s.phase === "season" && s.week >= (s.franchise.rules.tradeDeadline || 9))
-    throw Error("The trade deadline has passed.");
-  if (other === s.team || !s.franchise.clubs[other])
-    throw Error("Select another team.");
-  let a = s.roster.find((p) => p.id === id),
+  if (other === s.team || !s.franchise.clubs[other]) throw Error("Select another team.");
+  const a = s.roster.find((p) => p.id === id),
     b = roster(s, other).find((p) => p.id === targetId);
   if (!a || !b) throw Error("Player no longer available.");
-  let ca = s.franchise.contracts[a.id],
-    cb = s.franchise.contracts[b.id];
-  if (ca.noTrade || cb.noTrade)
-    throw Error("A no-trade clause prevents this trade.");
-  let va = a.ovr + (29 - a.age) * 0.8,
-    vb = b.ovr + (29 - b.age) * 0.8;
-  checkCooldown(s, "Trade contact", String(other));
-  const permit = isBlockbuster(s, id, other, targetId)
-    ? consumeBoardPermit(s, "Trade", { id, other, targetId })
-    : null;
-  setCooldown(s, "Trade contact", String(other), 7);
-  if (va + 3 < vb) {
-    log(
-      s,
-      "Trade proposal rejected",
-      `${a.name} for ${b.name}: the other club wants stronger value.`,
-    );
-    fanReaction(
-      s,
-      `trade-rejected:${s.franchise.clock.day}:${other}`,
-      -0.4,
-      "Trade talks ended without an agreement",
-    );
+  const proposal = { partner: other, give: [id], get: [targetId] },
+    verdict = evaluateTrade(s, proposal);
+  if (verdict.blockers.length) throw Error(verdict.blockers[0].reason || String(verdict.blockers[0]));
+  if (!verdict.accept) {
+    setCooldown(s, "Trade contact", String(other), 7);
+    log(s, "Trade proposal rejected", `${a.name} for ${b.name}: ${verdict.reasons[0] || "the other club wants stronger value."}`);
+    fanReaction(s, `trade-rejected:${s.franchise.clock.day}:${other}`, -0.4, "Trade talks ended without an agreement");
     return false;
   }
-  if (
-    permit?.scope === "Compromise" &&
-    s.franchise.clubs[s.team].cash < 2 * MILLION
-  )
-    throw Error("Ownership requires a $2M transition reserve.");
-  const roomBefore = [capLedger(s).room, capLedger(s, other).room];
-  for (let [p, c, team] of [
-    [a, ca, s.team],
-    [b, cb, other],
-  ]) {
-    let remaining = 0;
-    for (let bonus of [
-      { amount: c.bonus, year: c.start, term: c.prorate },
-      ...(c.restructureBonuses || []),
-    ])
-      for (
-        let y = Math.max(financeYear(s), bonus.year);
-        y < bonus.year + bonus.term;
-        y++
-      )
-        remaining += bonusCharge(bonus.amount, bonus.term, y - bonus.year);
-    s.franchise.dead.push({
-      playerId: p.id,
-      team,
-      year: financeYear(s),
-      amount: remaining,
-      reason: "Trade bonus acceleration",
-    });
-    c.bonus = 0;
-    c.restructureBonuses = [];
-    c.team = team === s.team ? other : s.team;
-    p.starter = false;
-  }
-  s.roster = s.roster.filter((p) => p.id !== a.id);
-  s.franchise.clubs[other].players = roster(s, other).filter(
-    (p) => p.id !== b.id,
-  );
-  s.roster.push(b);
-  s.franchise.clubs[other].players.push(a);
-  if (capWorse(capLedger(s).room, roomBefore[0]) || capWorse(capLedger(s, other).room, roomBefore[1]))
-    throw Error("A team cannot absorb the trade’s cap consequences.");
-  if (permit?.scope === "Compromise")
-    s.franchise.clubs[s.team].cash -= 2 * MILLION;
-  fanReaction(
-    s,
-    `trade:${s.year}:${id}:${targetId}`,
-    Math.max(-3, Math.min(3, (b.ovr - a.ovr) * 0.15 + (a.age - b.age) * 0.25)),
-    `${a.name} exchanged for ${b.name}`,
-    { topic: "Trades", detail: `${b.pos} · ${b.ovr} overall · age ${b.age}` },
-  );
-  log(s, "Trade agreed", `${a.name} is exchanged for ${b.name}.`, "club", { kind: "transaction", type: "trade", incoming: [playerSnap(b)], outgoing: [playerSnap(a)], partner: s.franchise.clubs[other]?.identity?.name || "" });
+  executeTrade(s, proposal);
   return true;
 }
-
 // An extension appends new salary years while preserving all existing bonus obligations.
 export function extendContract(s, id, terms) {
   requireRole(s, "finance");

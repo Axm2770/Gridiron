@@ -10,6 +10,7 @@ import {
   offenseSnap,
   defenseSnap,
   counterStyle,
+  matchPersonnel,
   onsideKick,
   snapRoll,
   withPossessionTempo,
@@ -18,6 +19,7 @@ import {
   LIVE_FITNESS_FLOOR,
 } from "./franchise/play-calling.mjs";
 import { planOf, schemeBoost } from "./franchise/tactics.mjs";
+import { initScout, adaptiveDefense, adaptiveOffense, scoutAfterSnap, priorFor } from "./franchise/adaptive-ai.mjs";
 import { captionAllowed, installSimOptions, simOptions } from "./presentation/sim-options.mjs";
 const grouped = (players, team) => {
   let groups = {};
@@ -79,6 +81,8 @@ resolveSnap = function () {
     ];
     return last;
   }
+  // The opponent's coordinators scout the user through the same memory as simulated games.
+  initScout(m, state.team, priorFor(state, m.a === state.team ? m.b : m.a));
   const own = onOffense(m),
     team = possessionTeam(m),
     role = state.franchise?.role,
@@ -96,13 +100,25 @@ resolveSnap = function () {
       plan: own ? gamePlan : null,
     }),
     picked = own && manual && manualCall(m),
-    call = picked || staff.call,
     liveBoost = state.coach.plan ? schemeBoost(state, gamePlan) : {};
+  let call = picked || staff.call;
   let coverage = own
     ? ["Cover 2", "Cover 3", "Quarters", "Man coverage"][Math.floor(rng() * 4)]
     : manual
       ? m.defCall
       : defenseSnap(m, { plan: gamePlan, defCall: m.defCall, front: m.defense, shell: m.shell }).coverage;
+  // Adaptation (adaptive-ai.mjs), shared with the fast worker: the opponent's DC answers the
+  // user's offensive tendencies with a look, its OC answers the user's defensive tendencies.
+  const adaptDef = own ? adaptiveDefense(m) : null,
+    adaptOff = own ? null : adaptiveOffense(m, call);
+  if (adaptOff) call = adaptOff.call;
+  // BUG-022: on the user's offense the opponent lined up in the user's own front and disguise
+  // shell (m.defense / m.shell). It now answers the user's personnel as in simulated games.
+  const look = adaptDef
+    ? { coverage: adaptDef.coverage, front: adaptDef.front, shell: adaptDef.shell }
+    : own
+      ? { coverage, ...matchPersonnel(m.offense, m.personnel || "11") }
+      : { coverage, front: m.defense, shell: m.shell || "2-High" };
   const ours = state.roster
       .filter(
         (p) =>
@@ -132,11 +148,11 @@ resolveSnap = function () {
     spot: m.spot,
     call,
     ...(own && !picked && staff.scheme ? { scheme: staff.scheme } : {}),
-    coverage,
+    coverage: look.coverage,
     formation: own ? m.offense : "Shotgun spread",
-    front: m.defense,
+    front: look.front,
     personnel: m.personnel || "11",
-    shell: m.shell || "2-High",
+    shell: look.shell,
     weather: engineWeather(m.weather),
     offensePlayers: grouped(own ? ours : theirs, team),
     defensePlayers: grouped(
@@ -178,8 +194,12 @@ resolveSnap = function () {
   if (own) onsideKick(m, state.live, m.poss, gamePlan.onside, snapRoll(m, 31));
   // Special teams are one snap: the sheet returns to the base call for the next series.
   if (own && SPECIAL_CALLS.includes(state.live.call)) state.live.call = DEFAULT_CALL;
+  const note = scoutAfterSnap(state.live, m, { userOffense: own, call, look, adapt: adaptDef || adaptOff, result: execution.result });
   window.franchiseRecordExecution?.(execution, team);
   state.live.commentary = commentaryFor(execution);
+  // The booth notices when a counter takes hold (or is broken): the line closes the play.
+  if (note)
+    state.live.commentary.push({ id: `${execution.playId}:adapt`, time: execution.duration || 0, type: "Analysis", text: note.text, voice: true, role: "color", excitement: 1 });
   // Only the players on the field tire, and only within reason. Draining every starter on every
   // snap (offense and defense alike) left a live-coached team at 45% condition by halftime and
   // for the weeks after, while opponents stayed fresh.
@@ -275,7 +295,9 @@ window.broadcast = {
   start(execution, replay) {
     if (replay) voice.stop();
     else voice.startPlay();
-    this.director.start(commentaryFor(execution), { replay });
+    // Booth analysis of an adaptation (see resolveSnap) follows the play-by-play.
+    const extra = (state.live?.commentary || []).filter((l) => l.type === "Analysis" && l.id === `${execution.playId}:adapt`);
+    this.director.start([...commentaryFor(execution), ...extra], { replay });
   },
   update(t, options) {
     this.director.update(t, options);

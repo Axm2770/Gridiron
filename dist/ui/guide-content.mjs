@@ -52,9 +52,12 @@ export const GUIDE_CHAPTERS = [
       { title: "Morale", text: "Morale nudges every snap: a player at 95 morale plays slightly above his rating, one at 55 slightly below." },
       { title: "Scheme fit", text: "When your roster suits your scheme, your players get up to +1.5 OVR on game day; a poor fit costs up to 1.5. See Tactics → Scheme fit." },
       { title: "Weather", text: "Weather comes from the home stadium's climate and the month. Rain makes passes harder to catch, wind pushes throws off line, snow plays like rain, and domes shut it all out." },
-      { title: "Kicks", text: "Field-goal odds fall with distance and rise with the kicker's accuracy and leg strength." },
+      { title: "Opponents adapt", text: "Coordinators read your tendencies from the sideline. Run the same play type again and again and, after about eight snaps, they start calling its counter (two-high shells on deep shots, eight-man boxes on inside runs, press man on the quick game). Vary your calls and the read fades." },
     ],
     tips: [
+      "Opponents keep film of your games for a few weeks, division rivals a little longer. Tactics → Opponent analysis shows what they expect from you and how predictable your play-calling has been.",
+      "The match log and the halftime and postgame reports say how the other side adapted, so you can change course.",
+      "Field-goal odds fall with distance and rise with the kicker's accuracy and leg strength.",
       "Crowd noise and momentum readings on the overview are scouting advice: results come from players, fitness, morale, the plan and the weather.",
       "A confident pregame quote can fire the opponent up: they play 1 OVR better that week.",
       "Quick sim and live coaching use the same play engine, so a quick sim is a fair result.",
@@ -63,7 +66,7 @@ export const GUIDE_CHAPTERS = [
       { label: "Matchday", route: "Matchday" },
       { label: "Tactics", route: "Game plan" },
     ],
-    keywords: "simulation engine ratings fitness fatigue morale weather rain wind snow dome kicker field goal scheme fit result score",
+    keywords: "simulation engine ratings fitness fatigue morale weather rain wind snow dome kicker field goal scheme fit result score adapt adaptive predictable tendencies scouting counter",
   },
   {
     id: "roster",

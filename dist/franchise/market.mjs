@@ -11,6 +11,7 @@ import { ensureCalendar, leagueDates, seasonAnchor, addDays } from "./calendar-c
 import { scoutRange } from "./scouting.mjs";
 import { roleBlocker, capShortfall, rosterFull, rosterLimit, activeCount, blockerText, moneyText, liveFixes } from "./blockers.mjs";
 import { clubStanding, conductProfile, injuryProfile, yearsPastPeak } from "./market-profile.mjs";
+import { draftOrder } from "./draft-order.mjs";
 
 // Clubs live in a classic-script global in the browser; Node tests run without it.
 const clubTable = () => (typeof clubs !== "undefined" ? clubs : globalThis.clubs);
@@ -186,8 +187,14 @@ export function applyPickOwnership(s, picks, draftYear) {
 // Value chart: smooth exponential decay by overall slot (#1 ≈ 1000, #32 ≈ 380, #100 ≈ 55).
 export const slotValue = (slot) => Math.round(1000 * Math.exp(-0.0315 * (slot - 1)) + 8);
 
+// BUG-012: once the postseason is over (offseason, before that year's draft) the order is known:
+// the real draft order (draft-order.mjs) puts playoff exits after the rest and the champion at 32.
+// Before then the W-L estimate stands in.
 export function projectedSlot(s, pick) {
-  const order = Array.from({ length: 32 }, (_, i) => i).sort((a, b) => (s.teams[a].w - s.teams[a].l) - (s.teams[b].w - s.teams[b].l) || (s.teams[a].rating ?? 0) - (s.teams[b].rating ?? 0)),
+  const settled = s.phase === "offseason" && upcomingDraftYear(s) === s.year + 1 && s.playoffs?.rounds?.length,
+    order = settled
+      ? draftOrder(s)
+      : Array.from({ length: 32 }, (_, i) => i).sort((a, b) => (s.teams[a].w - s.teams[a].l) - (s.teams[b].w - s.teams[b].l) || (s.teams[a].rating ?? 0) - (s.teams[b].rating ?? 0)),
     inRound = pick.year === upcomingDraftYear(s) ? order.indexOf(pick.original) + 1 : 16;
   return (pick.round - 1) * 32 + inRound;
 }

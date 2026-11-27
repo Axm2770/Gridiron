@@ -3,6 +3,7 @@ import * as B from "./boardroom.mjs";
 import * as BM from "./board-meetings.mjs";
 import * as G from "./game-plan.mjs";
 import * as TX from "./tactics.mjs";
+import { scoutingView } from "./adaptive-ai.mjs";
 import { lockerReport } from "./locker-room.mjs";
 import { icon } from "./presentation.mjs";
 import { notice } from "../ui/notice.mjs";
@@ -278,10 +279,23 @@ export function installFrontOfficeUI({ views, isBusy }) {
       })
       .join("");
     const pending = r.counters.filter((c) => !c.applied && G.canEdit(state, c.key));
+    // What this opponent has on film about the user, and the user's own predictability meter.
+    const sv = scoutingView(state, r.team),
+      meterTone = { Predictable: "bad", Balanced: "warn", Varied: "good" },
+      predRow = (label, x) =>
+        `<div class="tx-pred"><span>${label}</span>${meter(x.top ? Math.max(6, x.read * 100) : 0, meterTone[x.label] || "", 100)}<b class="${meterTone[x.label] || ""}">${esc(x.label)}</b>${x.top ? `<small>${x.top.fam === "twoHigh" ? `Base two-deep zone on ${Math.round(x.top.share * 100)}% of snaps: the league-normal look, nothing to attack` : `Most used: ${esc(x.top.label.toLowerCase())} (${Math.round(x.top.share * 100)}% of snaps)`}</small>` : `<small>Your games this season will show here.</small>`}</div>`;
+    const scouted = sv.expect.length
+      ? `They've scouted you: expect ${sv.expect.join(", and ")}.`
+      : sv.offense.top || sv.defense.top
+        ? "They've scouted you, but your mix gives them no clear tendency to sit on."
+        : "They have no film on you yet this season.";
+    const source = sv.meetings ? `${sv.meetings} ${sv.meetings === 1 ? "meeting" : "meetings"} on film${sv.rival ? " · division rival" : ""}` : sv.offense.top ? "League film of your games" : "";
+    const scoutHtml = `<label class="fo-label">Scouting report on you</label><div class="tx-scouted ${sv.expect.length ? "warn" : ""}"><p>${esc(scouted)}</p>${source ? `<small>${esc(source)}. Tendencies fade over a few weeks; in-game they adjust as the film builds up.</small>` : ""}</div><div class="tx-preds">${predRow("Your play-calling", sv.offense)}${predRow("Your defensive calls", sv.defense)}</div>`;
     return `<section class="fo-card fo-opponent"><div class="fo-card-head"><div class="fo-opp-head">${logo(r.team)}<div><span class="eyebrow">OPPONENT ANALYSIS · ${r.home ? "HOME" : "AWAY"}</span><h3>${esc(clubs[r.team][1] + " " + name)}</h3><small>${r.record.w}–${r.record.l} this season</small></div></div></div>
 <div class="fo-split"><div><label class="fo-label">Strengths</label>${r.strengths.map((u) => chip(`${u.label} ${u.rating}`, "bad")).join("") || chip("None above league average")}</div><div><label class="fo-label">Weaknesses</label>${r.weaknesses.map((u) => chip(`${u.label} ${u.rating}`, "good")).join("") || chip("No clear weakness")}</div></div>
 <label class="fo-label">Units vs league average</label><div class="fo-units">${unitRows}</div>
 <label class="fo-label">Tendencies</label><div class="fo-tend"><div class="fo-runpass"><i style="width:${t.run}%">Run ${t.run}%</i><i style="width:${t.pass}%">Pass ${t.pass}%</i></div><div class="fo-row"><span>Offense</span><b>${esc(t.lean)} · coordinator: ${esc(t.oc)}</b></div><div class="fo-row"><span>Coverage</span><b>${esc(t.coverage)} · coordinator: ${esc(t.dc)}</b></div><small class="fo-note">Source: ${esc(t.source)}.</small></div>
+${scoutHtml}
 ${notes.length ? `<label class="fo-label">Their tendencies vs your plan</label><ul class="tx-notes">${notes.map((n) => `<li class="${n.tone}"><i aria-hidden="true">${n.tone === "good" ? "+" : n.tone === "bad" ? "!" : n.tone === "warn" ? "~" : "·"}</i><span>${esc(n.text)}</span></li>`).join("")}</ul>` : ""}
 <label class="fo-label">Key players</label><div class="fo-keys">${r.keyPlayers.map((p) => `<button class="fo-key" onclick="W.player(${arg(p.id)},${r.team})"><b>${p.ovr}</b><span>${esc(p.name)}<small>${p.pos} · ${p.age}</small></span></button>`).join("")}</div>
 <label class="fo-label">Suggested counters</label><ul class="fo-counters">${counters}</ul>${pending.length > 1 ? `<button ${locked || isBusy() ? "disabled" : ""} onclick="FrontOffice.applyCounters()">Apply all ${pending.length} counters</button>` : ""}</section>`;

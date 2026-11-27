@@ -4,6 +4,7 @@ import * as S from "./state.mjs";
 import { jobTactics } from "./tactics.mjs";
 import { SIM_TARGETS, matchFingerprint } from "../engine/sim-targets.mjs";
 import { commentaryFor } from "../engine/commentary.mjs";
+import { priorFor } from "./adaptive-ai.mjs";
 export const periodLabel = (m) =>
   m.finished
     ? "Final"
@@ -30,6 +31,8 @@ export function roundJob(s, g, { live = null } = {}) {
     directives: s.franchise.directives,
     // The play style applies to every simulated game, as the game plan promises.
     tactics: jobTactics(s),
+    // The opponent's film on the user for its pregame plan (adaptive-ai.mjs); null for CPU games.
+    scoutPrior: g.a === s.team || g.b === s.team ? priorFor(s, g.a === s.team ? g.b : g.a) : null,
     settings: {
       otMode: s.franchise.rules.overtime,
       touchback: s.franchise.rules.touchback || 25,
@@ -184,6 +187,7 @@ export function installMatchdaySim({
               settings: m.settings,
               labels: [clubs[m.a][0], clubs[m.b][0]],
               tactics: jobTactics(state, { calling: preference }),
+              scoutPrior: priorFor(state, m.a === state.team ? m.b : m.a),
             },
           ];
         view = "Matchday";

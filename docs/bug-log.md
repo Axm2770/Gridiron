@@ -24,10 +24,10 @@ workable) · Low (cosmetic or rare)
 | BUG-006 | Round settlement is not atomic in commitMatch / legacy holiday | Save/Data | Medium | Open | — |
 | BUG-007 | Dead-money formulas disagree with cut() (expiry, retirement, void years, CPU releases) | Gameplay | Medium | Open | — |
 | BUG-008 | Trade preview overstates the incoming player's cap hit | Gameplay | Medium | Open | — |
-| BUG-009 | Quick trade and the trade desk use different value models and windows | AI | Medium | Open | — |
+| BUG-009 | Quick trade and the trade desk use different value models and windows | AI | Medium | Verified | `test-ai-valuation.mjs` |
 | BUG-010 | Practice-squad wage applied only by movePlayer, not by trim/upkeep paths | Gameplay | Medium | Open | — |
-| BUG-011 | Peak-age tables disagree between development and the market | AI | Low | Open | — |
-| BUG-012 | Pick valuation (projectedSlot) ignores playoff exits | AI | Low | Open | — |
+| BUG-011 | Peak-age tables disagree between development and the market | AI | Low | Verified | `test-ai-valuation.mjs`, `test-guide.mjs` |
+| BUG-012 | Pick valuation (projectedSlot) ignores playoff exits | AI | Low | Verified | `test-ai-valuation.mjs` |
 | BUG-013 | Career.load can interleave with a simulation and is not single-flight | Save/Data | Medium | Investigating | — |
 | BUG-014 | Classic draft logs the wrong pick number | UI/UX | Low | Open | — |
 | BUG-015 | Double-clicking a conversation choice may answer two steps | UI/UX | Low | Investigating | — |
@@ -37,6 +37,8 @@ workable) · Low (cosmetic or rare)
 | BUG-019 | Update "Reload now" may drop the last debounced autosave | Save/Data | Low | Investigating | — |
 | BUG-020 | Unbounded ledgers and quadratic pick-ledger lookups | Performance | Low | Investigating | — |
 | BUG-021 | Expired contracts may be logged as releases | UI/UX | Low | Investigating | — |
+| BUG-022 | Live games: the opponent defense lined up in the user's own front and disguise shell | Gameplay | Medium | Verified | `test-adaptive-ai.mjs` |
+| BUG-023 | Engine call-vs-coverage matchups are extreme (deep shots ~13 yds/play, quick game vs man ~3) | Gameplay | Medium | Open | — |
 
 ## Bugs
 
@@ -220,7 +222,8 @@ workable) · Low (cosmetic or rare)
 - **Steps to reproduce:** confirmed by code inspection. In the offseason with `market.phase = "Tampering"`, `C.trade` throws while `tradeBlockers` reports the window as open.
 - **Proposed solution:** make `contracts.trade` a thin adapter that builds a proposal and calls `market.executeTrade`, which already applies `evaluateTrade` and `tradeBlockers`. Keep its error messages.
 - **Feasibility:** Medium. The quick-trade UI expects one-for-one; check `test-roster-trades` and `test-transactions`.
-- **Status:** Open (Phase 2 adaptive-AI agent or Phase 5).
+- **Fix (Phase 2):** `contracts.trade` is now a thin adapter. It builds `{ partner, give: [id], get: [targetId] }`, asks `market.evaluateTrade` (full factor model and `tradeBlockers` windows, cap and roster checks), throws the first blocker's reason, logs a refusal with the desk's reason (plus the 7-day contact cooldown and the fan reaction, as before) and otherwise calls `market.executeTrade`. The obsolete boardroom permit call was dropped (permits are no longer issued).
+- **Status:** Verified. `test-ai-valuation.mjs`: across 24 one-for-one swaps the quick trade accepts, refuses or blocks exactly when the desk does, a live game closes both, and the windows match. `test-roster-trades`, `test-transactions`, `test-expansion-ui` and `test-market-realism` pass.
 
 ### BUG-010 — Practice-squad wage applied only by movePlayer
 
@@ -241,8 +244,8 @@ workable) · Low (cosmetic or rare)
 - **Severity / priority:** Low / P3.
 - **Category:** AI
 - **Description:** A 30-year-old QB is past peak for development but carries no age penalty in the market. CPU valuations therefore drift from how players actually develop.
-- **Proposed solution:** one exported table, possibly with a deliberate market offset documented next to it.
-- **Status:** Open (Phase 2 adaptive AI).
+- **Fix (Phase 2):** new `franchise/age-curve.mjs` holds the one table (`PEAK_AGES`: QB 29, RB 25, WR 27, TE 28, OL 29, DL 28, LB 27, CB 26, S 28, K/P 32). `development.mjs`, `ratings.mjs` and `development-ui.mjs` read it; `market-profile.PEAK_AGE` is derived as peak + `MARKET_PEAK_OFFSET` (1): the market discounts a player from the first season he can no longer improve. Market peaks moved by at most one year (QB 31→30, CB 28→27, TE/DL 28→29, K/P 34→33; the rest unchanged).
+- **Status:** Verified. `test-ai-valuation.mjs` (every position: market peak = development peak + 1; development board peak); `test-guide.mjs` now reads the shared table; `test-market-realism` and `test-coach-development` pass.
 
 ### BUG-012 — Pick valuation ignores playoff exits
 
@@ -250,8 +253,8 @@ workable) · Low (cosmetic or rare)
 - **Severity / priority:** Low / P3.
 - **Category:** AI
 - **Description:** `projectedSlot` orders clubs by W–L and rating. The real draft order puts playoff exits first, with the champion at 32. Upcoming picks of playoff teams are mispriced in trades.
-- **Proposed solution:** reuse the draft-order function once the postseason is complete. Before that, keep the W–L estimate.
-- **Status:** Open (Phase 2 or 5).
+- **Fix (Phase 2):** `draftOrder` moved to `franchise/draft-order.mjs` (re-exported by `personnel.mjs`). `projectedSlot` uses it in the offseason before that year's draft, once the playoffs are complete; in season the W–L estimate stays.
+- **Status:** Verified. `test-ai-valuation.mjs`: a 13–4 champion's pick is valued at slot 32 and the runner-up's at 31, a 13–4 non-playoff club picks before playoff exits, and the in-season estimate is unchanged. `test-ops-systems` and `test-bughunt-sim` (NFL draft order) pass.
 
 ### BUG-013 — Career.load can interleave with a simulation and is not single-flight
 
@@ -337,3 +340,25 @@ workable) · Low (cosmetic or rare)
 - **Severity / priority:** Low / P4.
 - **Description:** Expiry runs on offseason market day 3, when `financeYear(s)` is `s.year + 1`. The "expired" test uses `s.year`, so deals ending that league year may be classified as releases.
 - **Status:** Investigating. A first harness found no expiring user contracts in the test career; retry with a contract set to end that year.
+
+### BUG-022 — Live games: the opponent defense lined up in the user's own front and shell
+
+- **System:** Gameplay · `engine-bridge.mjs` `resolveSnap` (live coaching)
+- **Severity / priority:** Medium / P2. Live and simulated games are meant to score alike.
+- **Category:** Gameplay
+- **Description:** On the user's offensive snaps the live bridge passed `front: m.defense` and `shell: m.shell` to the engine. Those are the user's own defensive front and "Disguise shell" settings, so the opponent's defense mirrored the user's defensive choices. The fast worker answers the user's personnel instead (`matchPersonnel`: base fronts against heavy sets, nickel against 11, dime against empty).
+- **Steps to reproduce (before the fix):** start a live game, set the disguise shell to Zero, call an inside run: the opponent defends with a zero-safety shell it never chose.
+- **Root cause (confirmed):** the same match fields were used for both sides of the ball.
+- **Fix:** on the user's offense the base look is `{ coverage, ...matchPersonnel(m.offense, m.personnel) }`, as in the fast worker; the adaptive layer can replace it with a counter look (`adaptive-ai.mjs`). The live coverage roll (four looks) is unchanged.
+- **Status:** Verified. `test-adaptive-ai.mjs` drives the real `engine-bridge.mjs` `resolveSnap` for a full game; all suites pass.
+- **Note:** the pre-snap formation drawing (`executionFormation`) still uses `m.defense`; it is presentation only.
+
+### BUG-023 — Engine call-vs-coverage matchups are extreme
+
+- **System:** Gameplay · `engine/execution.mjs` (not changed: core tuning is out of scope)
+- **Severity / priority:** Medium / P3 (balance).
+- **Category:** Gameplay
+- **Description:** Measured with the real engine (480 snaps per cell, four real-roster matchups, spot 35): a deep pass averages 9.5 yds against any zone and 20.9 against man coverage; play action 10.4 / 15.7; the quick game 6.7 against Cover 3 but 3.2 against man; a screen 6.4 against zone and −0.1 (5% success) against man. A user who calls "Deep pass" on every snap with "Repeat selected play" averaged 41–44 points a game against coordinators that never adapt.
+- **Mitigation (Phase 2):** the adaptive coordinators answer repeated deep shots with two-deep zone shells, which removes the man-coverage snaps the shots feed on: 41.0 → 37.7 points and 12.4 → 10.5 yds/play from Q1 to the second half (`test-adaptive-ai.mjs`). Deep shots cannot be pushed below ~9.5 yds/play without engine changes.
+- **Proposed solution:** a dedicated engine-balance pass (deep completion probability against zone depth, screen outcome against man) re-checked by `test-match-calibration`, `test-user-team-scoring` and `test-tactics-depth`.
+- **Status:** Open.
