@@ -20,6 +20,7 @@ import {
   playerSnap,
   allowed,
   capWorse,
+  periodKey,
 } from "./state.mjs";
 import { hireStaff } from "./staff.mjs";
 import { assertCanAdvance } from "./compliance.mjs";
@@ -422,7 +423,8 @@ export function meeting(s, id, tone) {
   let p = s.roster.find((p) => p.id === id);
   if (!p) throw Error("Player unavailable.");
   p.meetingWeek ??= "";
-  let key = s.year + ":" + s.week;
+  // BUG-002: one meeting per player per week, playoff round or offseason week (not per s.week).
+  let key = periodKey(s);
   if (p.meetingWeek === key)
     throw Error("Already met with this player this week.");
   p.meetingWeek = key;

@@ -4,6 +4,7 @@ import {
   changeCoachReputation,
 } from "./career-systems.mjs";
 import { clamp } from "../engine/random.mjs";
+import { periodKey } from "./state.mjs";
 import {
   pressContext,
   pressTopic,
@@ -211,9 +212,10 @@ export function chooseResponse(s, index) {
   const first = c.choicesMade[0].index;
   if (c.type === "player") {
     player = playerOf(s, c.playerId);
-    if (player.meetingWeek === `${s.year}:${s.week}`)
+    // BUG-002: keyed by periodKey so playoff rounds and offseason weeks each allow a meeting.
+    if (player.meetingWeek === periodKey(s))
       throw Error("Already met with this player this week.");
-    player.meetingWeek = `${s.year}:${s.week}`;
+    player.meetingWeek = periodKey(s);
     delta = dialogueFit(player, c.choicesMade[0].tone, {
       injured: !!player.injury,
     });
@@ -344,7 +346,7 @@ export function reviewPromises(s) {
     if (!p) {
       promise.done = true;
       promise.outcome = "Player left the club";
-    } else if (p.meetingWeek === `${s.year}:${s.week}`) {
+    } else if (p.meetingWeek === periodKey(s)) {
       promise.done = true;
       promise.outcome = "Role reviewed";
       p.coachTrust = clamp((p.coachTrust ?? 60) + 3, 0, 99);

@@ -17,6 +17,26 @@ workable) · Low (cosmetic or rare)
 | ID | Title | Category | Severity | Status | Test |
 |---|---|---|---|---|---|
 | BUG-001 | Completed press conference still required (playoffs) | Progression | Critical | Verified | `test-press-completion.mjs` |
+| BUG-002 | Player meetings refused for the rest of the playoffs and the whole offseason | Progression | High | Verified | `test-league-clock.mjs` |
+| BUG-003 | User injuries frozen in the playoffs; medical decisions never delegated; IR stints never end | Gameplay | High | Verified | `test-league-clock.mjs` |
+| BUG-004 | Practice-squad demotion + promotion permanently cuts salary (cap exploit) | Gameplay | High | Verified | `test-league-clock.mjs` |
+| BUG-005 | Other s.week-keyed clocks freeze through the playoffs and offseason | Progression | Medium | Open | — |
+| BUG-006 | Round settlement is not atomic in commitMatch / legacy holiday | Save/Data | Medium | Open | — |
+| BUG-007 | Dead-money formulas disagree with cut() (expiry, retirement, void years, CPU releases) | Gameplay | Medium | Open | — |
+| BUG-008 | Trade preview overstates the incoming player's cap hit | Gameplay | Medium | Open | — |
+| BUG-009 | Quick trade and the trade desk use different value models and windows | AI | Medium | Open | — |
+| BUG-010 | Practice-squad wage applied only by movePlayer, not by trim/upkeep paths | Gameplay | Medium | Open | — |
+| BUG-011 | Peak-age tables disagree between development and the market | AI | Low | Open | — |
+| BUG-012 | Pick valuation (projectedSlot) ignores playoff exits | AI | Low | Open | — |
+| BUG-013 | Career.load can interleave with a simulation and is not single-flight | Save/Data | Medium | Investigating | — |
+| BUG-014 | Classic draft logs the wrong pick number | UI/UX | Low | Open | — |
+| BUG-015 | Double-clicking a conversation choice may answer two steps | UI/UX | Low | Investigating | — |
+| BUG-016 | Instant-replay timer is not cancellable and ignores busy | UI/UX | Low | Investigating | — |
+| BUG-017 | Legacy F.holiday / F.stopHoliday live until the calendar UI installs | Progression | Low | Investigating | — |
+| BUG-018 | `animating` stays true if a snap throws | UI/UX | Low | Investigating | — |
+| BUG-019 | Update "Reload now" may drop the last debounced autosave | Save/Data | Low | Investigating | — |
+| BUG-020 | Unbounded ledgers and quadratic pick-ledger lookups | Performance | Low | Investigating | — |
+| BUG-021 | Expired contracts may be logged as releases | UI/UX | Low | Investigating | — |
 
 ## Bugs
 
@@ -50,3 +70,270 @@ workable) · Low (cosmetic or rare)
   - a missing game;
   - a genuinely pending conference left alone;
   - the reminder closing and staying closed after a JSON save/load round trip.
+
+### BUG-002 — Player meetings refused for the rest of the playoffs and the whole offseason
+
+- **System:** Progression · player meetings (`franchise/world.mjs` `meeting`, `franchise/conversations.mjs` player conversations, `reviewPromises`)
+- **Severity / priority:** High / P1. Meetings are how holdouts, trade demands and morale problems are handled. One meeting during the playoffs locked that player out for about seven months.
+- **Category:** Progression
+- **Description:** A meeting records `player.meetingWeek = "year:week"`, and a second meeting with the same key is refused. After the last regular-season round `s.week` stays at `schedule.length` through every playoff round and the whole offseason. So once you met a player in the wild-card week, every later attempt that year said "Already met with this player this week."
+- **Steps to reproduce (before the fix):**
+  1. Finish the regular season.
+  2. Meet a player during the wild-card week.
+  3. Play the round, then try to meet him again in the divisional week, or at any time in the offseason.
+- **Expected:** one meeting per player per week, per playoff round, or per offseason calendar week.
+- **Actual:** refused until the next season's week 1.
+- **Root cause (confirmed):** the meeting key was `year:week`, and the week is frozen outside the regular season. This is the same class of bug as BUG-001.
+- **Fix:**
+  - New `S.periodKey(s)` in `state.mjs`. It returns `year:week` in the regular season (the same format as before, so existing saves still match), `year:poN` per playoff round, and `year:off:<calendar week>` in the offseason.
+  - It is used by `world.meeting`, the player conversation and the role-review promise check.
+- **Feasibility / risk:** Low. Old keys still compare correctly.
+- **Status:** Verified. Reproduced with a node harness on the unfixed code. `test-league-clock.mjs` passes. Full suite: 75/76, the only failure being the local-only `test-desktop` EPERM.
+- **Tests:** `test-league-clock.mjs`. A second meeting in the same round is still refused; the next playoff round, the offseason and the next calendar week each allow one.
+
+### BUG-003 — User injuries frozen in the playoffs; medical decisions never delegated; IR stints never end
+
+- **System:** Gameplay · injuries and medical (`franchise/lifecycle.mjs` `finishRound`, `franchise/medical.mjs`, `franchise/personnel.mjs` `movePlayer`, `franchise/medical-ui.mjs`)
+- **Severity / priority:** High / P1. An injured player on the user's club missed the entire postseason, while CPU players healed.
+- **Category:** Gameplay
+- **Description:** There were three faults:
+  - Injury weeks for the user's roster only went down in the regular-season branch of `finishRound`. CPU rosters heal in `development.mjs` every round.
+  - An undecided medical case is delegated to staff when `c.opened.week !== s.week`, which is never true while the week is frozen. So the case stayed waiting for a decision through the playoffs.
+  - IR return checks compared `irReturnWeek` with `s.week`. A player placed on IR late in the season could not come back in the playoffs.
+- **Steps to reproduce (before the fix):** In the playoffs, give a user player a 2-week injury and play two rounds. The harness showed the injury stayed at 7 weeks, because the case opened at 7 and was never delegated. A CPU player in the same situation healed to 0.
+- **Expected:** injuries heal one week per playoff round, and undecided cases resolve after a round. A served IR stint can end in the playoffs.
+- **Root cause (confirmed):** the `s.week` clock is frozen outside the regular season.
+- **Fix:**
+  - The playoff branch of `finishRound` heals the user roster.
+  - Medical cases record `opened.at = S.seasonWeek(s)`, a week counter that also advances once per playoff round. Delegation, re-injury windows and IR return weeks use `seasonWeek`.
+  - Cases without `at` (older saves) fall back to `opened.week`, so a stuck playoff case resolves after the next round.
+- **Feasibility / risk:** Low. Regular-season behaviour is unchanged, since `seasonWeek` equals `s.week` there.
+- **Status:** Verified. Reproduced on the unfixed code. `test-league-clock.mjs` and the full suite pass.
+- **Tests:** `test-league-clock.mjs`. A case is delegated and healed in the playoffs, and an IR stint ends after a playoff round.
+
+### BUG-004 — Practice-squad demotion and promotion permanently cuts the player's salary
+
+- **System:** Gameplay · roster and cap (`franchise/personnel.mjs` `movePlayer`)
+- **Severity / priority:** High / P1. This was a cap exploit. Moving a $18.9M non-guaranteed backup to the practice squad and straight back freed $14.7M of cap room this year.
+- **Category:** Gameplay
+- **Description:** Moving a player to the practice squad overwrote this league year's `base` with the $0.4M practice-squad wage. Promoting him back never restored it.
+- **Steps to reproduce (before the fix):** As GM, move a non-starter with no guarantee to the practice squad, then back to active. Compare `capLedger(s).live` before and after.
+- **Expected:** no change in cap.
+- **Actual:** the cap fell by his base salary minus $0.4M.
+- **Root cause (confirmed):** a one-way write to `contract.base[year]`.
+- **Fix:**
+  - Demotion stores `contract.practiceBase = { year, base, salary }`. It is kept from the first demotion in a league year.
+  - Promotion to active (from practice or elevated) restores both values in the same league year, then removes the field.
+  - Saves without the field behave as before.
+- **Feasibility / risk:** Low. The change is additive, and `validate()` passes.
+- **Status:** Verified. Reproduced on the unfixed code. `test-league-clock.mjs` and the full suite pass.
+- **Tests:** `test-league-clock.mjs`. After demote and promote, the cap, base and salary are unchanged; a save without `practiceBase` still promotes.
+- **Related:** BUG-010. The other practice-squad paths don't apply the wage at all.
+
+### BUG-005 — Other s.week-keyed clocks freeze through the playoffs and offseason
+
+- **System:** Progression and narrative. The affected sites:
+  - `reputation.mjs` `syncReputation`, keyed `year:phase:week`;
+  - `social-engine.mjs` social round key and fan reaction, keyed `social:year:phase:week`, plus the rivalry preview `preview:year:week`;
+  - `arrivals.mjs`, where the weekly league-story cap is keyed `year:phase:week`;
+  - `board-meetings.mjs`, where the `cooled()` cooldown counts `s.week`;
+  - `conversations.reviewPromises` and `press-consequences` promises, with `due: s.week + 1`;
+  - `medical.mjs`, where `reinjuryUntil` has no year;
+  - `market.mjs`, where the trade fan reaction is keyed `trade:year:week:partner:give`.
+- **Severity / priority:** Medium / P2.
+- **Category:** Progression
+- **Description:** These are the same root cause as BUG-001 to BUG-003, in lower-impact places:
+  - Player reputation does not update between playoff rounds.
+  - Fan reactions to social mood happen once for the whole postseason.
+  - League arrival stories are capped at 8 for the entire offseason, which is when most signings happen.
+  - A board meeting held in the playoffs cools down only at the next season.
+  - A promise made in the playoffs never comes due until next season's first round. It is then judged "Review missed" or "Broken" without the player ever having a due week.
+  - A re-injury window opened late in the season carries into the next season's early weeks.
+- **Steps to reproduce:** confirmed with a harness for reputation. Two playoff rounds leave `player.reputation.lastKey` at `2026:playoffs:17`. The others were confirmed by reading the key expressions listed above.
+- **Expected:** each playoff round and offseason week is its own period.
+- **Root cause (confirmed):** keys and timers use `s.week`.
+- **Proposed solution:**
+  - Switch each site to `S.periodKey(s)` (slot keys) or `S.seasonWeek(s)` (counters).
+  - Store `year` alongside `reinjuryUntil`.
+  - Give promises a `dueAt` in `seasonWeek` units, falling back to the old fields.
+- **Feasibility:** High. Each change is small. Do them one at a time, each with a harness assertion.
+- **Dependencies / risks:**
+  - Changing reputation or social keys alters how often effects apply in the playoffs, so check the fan and drama balance.
+  - Keep the regular-season keys identical so existing `seen` lists still dedupe.
+- **Status:** Open (Phase 5).
+
+### BUG-006 — Round settlement is not atomic in commitMatch and the legacy holiday
+
+- **System:** Save/Data · `franchise/ui.mjs` `settleRound`, `commitMatch`, legacy `F.holiday`
+- **Severity / priority:** Medium / P2. Impact is high when triggered, but no current trigger is known.
+- **Category:** Save/Data
+- **Description:** After the worker returns, `settleRound` mutates the global state in place, in this order: other games' stats, morale, the log, `state.live = null`, then `L.finishRound`. If anything inside `finishRound` throws, the round is half settled:
+  - the user's finished live game is gone;
+  - stats are already added, so a retry re-simulates and double-counts them;
+  - the next `save()` persists the result.
+
+  The calendar holiday (`calendar-ui.mjs`) restores a `structuredClone` on failure. `commitMatch` and the ui.mjs `F.holiday` do not.
+- **Steps to reproduce:** confirmed by code inspection. A harness would need `finishRound` to throw, for example by stubbing a round processor.
+- **Expected:** a failed settlement leaves the save as it was before the click.
+- **Proposed solution:** in `commitMatch` (and the legacy `F.holiday`), take `const before = structuredClone(state)` before `settleRound`, and restore it in the catch. That matches the calendar path. Alternatively, build the round on a clone and commit through `S.transact`.
+- **Feasibility:** High. The change is about four lines. Cloning costs about 30–80 ms on long careers, which the calendar path already pays.
+- **Dependencies / risks:** `interviewPending` and `postgameReport()` must run only after a successful settlement.
+- **Status:** Open (Phase 5). A comment at `settleRound` references this ID.
+
+### BUG-007 — Dead-money formulas disagree with cut()
+
+- **System:** Gameplay · cap (`world.mjs` market day 3 expiry, `frontOfficeUpkeep`/`cpuRosterUpkeep`, CPU FA releases and practice-squad poaching; `lifecycle.mjs` retirement, void years and camp cuts; `personnel.ensureDraftRoom`)
+- **Severity / priority:** Medium / P2.
+- **Category:** Gameplay
+- **Description:**
+  - `contracts.cut()`, `blockers.mjs`, `market.remainingBonus` and `cap-sheet.deadIfReleased` prorate with `bonusCharge` over the signing bonus plus `restructureBonuses`, plus remaining guarantees.
+  - About seven other paths compute `max(0, start + prorate − year) × round(bonus / prorate)`. That ignores restructure bonuses, ignores guarantees, and rounds per year instead of using `bonusCharge`'s exact remainder split.
+  - As a result, a restructured contract that expires or is retired drops its remaining restructure charges, so the cap is understated.
+- **Steps to reproduce:** confirmed by code inspection. Suggested harness: restructure a contract with void years, finish the season and run market day 3. `capLedger(s, team, year).dead` is lower than `cut()` would book for the same contract.
+- **Expected:** one dead-money rule.
+- **Proposed solution:** add `acceleratedDead(c, year)` to `state.mjs`, with the same loop as `cut()`, and call it from every listed path. Keep any intentional differences, such as "guarantees not owed on expiry", as explicit parameters.
+- **Feasibility:** Medium. There are several call sites, and CPU cap balance shifts slightly. Rerun `test-market-realism` and `test-bughunt-sim`.
+- **Status:** Open (Phase 5). A comment at `state.bonusCharge` references this ID.
+
+### BUG-008 — Trade preview overstates the incoming player's cap hit
+
+- **System:** Gameplay · `market.mjs` `capDelta` (used by `tradeBlockers` and `evaluateTrade.capAfter`) and `executeTrade`
+- **Severity / priority:** Medium / P2. It can block a trade that would fit, or show the wrong room afterwards.
+- **Category:** Gameplay
+- **Description:**
+  - `capDelta` adds the incoming contract's full `capHit`, including this year's bonus proration.
+  - `executeTrade` books the remaining bonus as dead money for the old club and zeroes `bonus` and `restructureBonuses` on the moved contract. The receiving club therefore carries base salary only.
+- **Steps to reproduce:** in the harness, one partner player had a hit of $1.9M including $0.38M of proration. The preview counts $1.9M; after the trade the user's ledger carries $1.52M.
+- **Proposed solution:** in `capDelta`, count incoming players as `capHit − current bonus proration`, using a helper shared with `executeTrade.move`.
+- **Feasibility:** High.
+- **Status:** Open (Phase 5). A comment at `capDelta` references this ID.
+
+### BUG-009 — Quick trade and the trade desk disagree on value and windows
+
+- **System:** AI · `contracts.mjs` `trade` (reached via `F.action('trade')` from `expansion-ui.mjs:904` and `ui.mjs:405`) vs `market.mjs` `evaluateTrade`/`tradeBlockers`/`executeTrade`
+- **Severity / priority:** Medium / P2.
+- **Category:** AI
+- **Description:**
+  - **Value:** the quick trade values players as `ovr + (29 − age) × 0.8`. The desk uses the full factor model (age against position peak, need, mode, contract, character).
+  - **Windows:** the quick trade blocks Tampering but allows trades during a live draft. `marketWindows` allows Tampering and blocks the live draft.
+  - The same one-for-one swap can be accepted by one path and refused by the other.
+- **Steps to reproduce:** confirmed by code inspection. In the offseason with `market.phase = "Tampering"`, `C.trade` throws while `tradeBlockers` reports the window as open.
+- **Proposed solution:** make `contracts.trade` a thin adapter that builds a proposal and calls `market.executeTrade`, which already applies `evaluateTrade` and `tradeBlockers`. Keep its error messages.
+- **Feasibility:** Medium. The quick-trade UI expects one-for-one; check `test-roster-trades` and `test-transactions`.
+- **Status:** Open (Phase 2 adaptive-AI agent or Phase 5).
+
+### BUG-010 — Practice-squad wage applied only by movePlayer
+
+- **System:** Gameplay · `personnel.trimRoster`, `world.frontOfficeUpkeep`/`cpuRosterUpkeep`, CPU camp trims in `lifecycle.mjs`
+- **Severity / priority:** Medium / P3.
+- **Category:** Gameplay
+- **Description:**
+  - `movePlayer(…, "practice")` charges the $0.4M wage (see BUG-004). Every automatic path only flips `status`, so the full salary stays on the cap.
+  - `movePlayer` also hard-codes a 53-man limit for promotion, where compliance allows 90 in the offseason.
+- **Steps to reproduce:** confirmed by code inspection (`trimRoster` lines 374–377 only set `status`).
+- **Proposed solution:** move "demote to practice" into one helper (status, wage, `practiceBase`) used by all four paths, and use the compliance roster limit for promotion.
+- **Feasibility:** Medium. CPU cap room rises at camp, which feeds free agency. Rebalance with `test-market-realism`.
+- **Status:** Open (Phase 5).
+
+### BUG-011 — Peak-age tables disagree
+
+- **System:** AI · `development.mjs`/`ratings.mjs`/`development-ui.mjs` (QB 29, RB 25, …) vs `market-profile.mjs` `PEAK_AGE` (QB 31, RB 26, …)
+- **Severity / priority:** Low / P3.
+- **Category:** AI
+- **Description:** A 30-year-old QB is past peak for development but carries no age penalty in the market. CPU valuations therefore drift from how players actually develop.
+- **Proposed solution:** one exported table, possibly with a deliberate market offset documented next to it.
+- **Status:** Open (Phase 2 adaptive AI).
+
+### BUG-012 — Pick valuation ignores playoff exits
+
+- **System:** AI · `market.mjs` `projectedSlot` vs `personnel.mjs` draft order
+- **Severity / priority:** Low / P3.
+- **Category:** AI
+- **Description:** `projectedSlot` orders clubs by W–L and rating. The real draft order puts playoff exits first, with the champion at 32. Upcoming picks of playoff teams are mispriced in trades.
+- **Proposed solution:** reuse the draft-order function once the postseason is complete. Before that, keep the W–L estimate.
+- **Status:** Open (Phase 2 or 5).
+
+### BUG-013 — Career.load can interleave with a simulation and is not single-flight
+
+- **System:** Save/Data · `career-manager.mjs` `Career.load`
+- **Severity / priority:** Medium / P2 if reachable.
+- **Category:** Save/Data
+- **Description:**
+  - `safe()` is checked once at entry, and `switching = true` is set only after several awaits (flush, get).
+  - During that window the Ctrl+K palette can start a holiday. `state = candidate` would then land under a running `settleRound`.
+  - `load` is not in the `singleFlight` list (`begin`, `confirmBranch`, … are).
+  - A failure after `state = candidate` leaves `currentId` and `currentMeta` from different careers.
+- **Steps to reproduce:** not yet reproduced. It needs a large save, so the flush is slow, then Load immediately followed by Ctrl+K "Simulate to the next game".
+- **Proposed solution:**
+  - Set `switching = true` before the first await, and have `isBusy()` include `switching`.
+  - Wrap `load` with `singleFlight`.
+  - Restore the previous state, id and metadata if the load fails.
+- **Status:** Investigating. Needs a browser repro on a long career.
+
+### BUG-014 — Classic draft logs the wrong pick number
+
+- **System:** UI/UX · `personnel.mjs` `draftPick`
+- **Severity / priority:** Low / P4.
+- **Category:** UI/UX
+- **Description:** The log card reads `#${d.cursor}` after `d.cursor++` and `advanceCpuDraft`, which runs the CPU picks up to the user's next pick. The inbox shows the next user pick's number, not the one just made. `draft-room.makeUserPick` is correct.
+- **Proposed solution:** capture `const slot = d.cursor + 1` before advancing.
+- **Status:** Open (Phase 5). Confirmed by code inspection.
+
+### BUG-015 — Double-clicking a conversation choice may answer two steps
+
+- **System:** UI/UX · `career-scenes.mjs` choice handler
+- **Severity / priority:** Low / P3.
+- **Description:** After a choice, `CI.scene()` re-renders synchronously with the next step's options in the same place. The keyboard path ignores repeats, but mouse clicks have no guard.
+- **Proposed solution:** ignore choice clicks for about 250 ms after a re-render, or disable the buttons until the next frame.
+- **Status:** Investigating. Needs a browser double-click repro.
+
+### BUG-016 — Instant-replay timer is not cancellable and ignores busy
+
+- **System:** UI/UX · `stadium.js` replay `setTimeout(…, 650)`
+- **Severity / priority:** Low / P4.
+- **Description:** The timer handle is not stored, so `finishMatchPlayback` cannot cancel it, and it does not check `isBusy()`. A quick sim started within 650 ms of a big play can start a replay mid-sim, and "Postgame report" then waits silently until the replay ends.
+- **Proposed solution:** store the handle, clear it in `finishMatchPlayback`, and skip the replay while busy.
+- **Status:** Investigating.
+
+### BUG-017 — Legacy F.holiday / F.stopHoliday live until the calendar UI installs
+
+- **System:** Progression · `ui.mjs` `F.holiday`/`F.stopHoliday` vs `calendar-ui.mjs`
+- **Severity / priority:** Low / P4.
+- **Description:** `installCalendarUI` runs after the asynchronous presentation fetches. A holiday started before then runs the legacy loop. After the install, Stop sets the calendar's flag instead, so the legacy loop runs to the offseason.
+- **Proposed solution:** have the calendar's `stop` also call the previous `F.stopHoliday`, or disable holiday buttons until the install completes.
+- **Status:** Investigating. Needs a throttled-network repro.
+
+### BUG-018 — `animating` stays true if a snap throws
+
+- **System:** UI/UX · `match.js` / `stadium.js` snap
+- **Severity / priority:** Low / P4.
+- **Description:** `animating = true` is set before `resolveSnap()` with no try/finally. An exception leaves Snap, holidays and `commitMatch` refusing silently until playback is reset.
+- **Proposed solution:** wrap the snap in try/catch, and clear `animating` and toast on failure.
+- **Status:** Investigating. No current throw is known.
+
+### BUG-019 — Update "Reload now" may drop the last debounced autosave
+
+- **System:** Save/Data · `ui/update-banner.mjs` / `update-loader.mjs` → `updates:reload` → `mainWindow.reload()`
+- **Severity / priority:** Low / P3.
+- **Description:** Autosave is debounced by 450 ms. Reload relies on `pagehide` starting an IndexedDB write that may not complete before the page unloads.
+- **Proposed solution:** `await Career.save()` (flush) before calling `api.reload()`.
+- **Status:** Investigating. Needs a desktop repro.
+
+### BUG-020 — Unbounded ledgers and quadratic pick-ledger lookups
+
+- **System:** Performance · `f.contracts` (never pruned), `f.dead`, `f.capAdjustments`, `matchups.games`; `market.ensurePickLedger` (448 × `some()` per call, called per pick inside `evaluateTrade`/`suggestPackage`)
+- **Severity / priority:** Low / P3. It grows with career length.
+- **Category:** Performance
+- **Description:** `capLedger` scans every contract ever signed, and it is called per team in market loops and in every `validate()`.
+- **Proposed solution:**
+  - Index the pick ledger by id once per call.
+  - Prune ended contracts older than their last dead-money year at `rollSeason`.
+  - Measure first: count contracts after 5 seasons and time `transact` before and after.
+- **Status:** Investigating. Needs measurement on a long career.
+
+### BUG-021 — Expired contracts may be logged as releases
+
+- **System:** UI/UX · `transactions.mjs` (`deal.start + deal.years <= s.year`)
+- **Severity / priority:** Low / P4.
+- **Description:** Expiry runs on offseason market day 3, when `financeYear(s)` is `s.year + 1`. The "expired" test uses `s.year`, so deals ending that league year may be classified as releases.
+- **Status:** Investigating. A first harness found no expiring user contracts in the test career; retry with a contract set to end that year.

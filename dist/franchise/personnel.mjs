@@ -13,6 +13,7 @@ import {
   basicContract,
   financeYear,
   playerSnap,
+  seasonWeek,
 } from "./state.mjs";
 import { cut } from "./contracts.mjs";
 import { holdCombine } from "./ceremonies.mjs";
@@ -36,22 +37,37 @@ export function movePlayer(s, id, destination) {
     if (guaranteed > 0.4 * MILLION)
       throw Error(`${p.name} has $${(guaranteed / MILLION).toFixed(1)}M of guaranteed salary this year, so he can't be moved to the practice squad. Release or trade him instead.`);
     p.status = "practice";
+    // BUG-004: remember the base salary the practice-squad wage replaces, so promoting him back
+    // this league year restores it. It used to stay at $0.4M, so demote + promote freed cap room.
+    const year = financeYear(s),
+      slot = year - (c?.start ?? year);
+    if (c && c.practiceBase?.year !== year)
+      c.practiceBase = { year, base: c.base[slot] ?? 0, salary: p.salary };
     p.salary = 0.4;
-    f.contracts[id].base[financeYear(s) - f.contracts[id].start] =
-      0.4 * MILLION;
+    f.contracts[id].base[slot] = 0.4 * MILLION;
     p.protected = false;
   } else if (destination === "active") {
     if (active(s).filter((p) => p.status === "active").length >= 53)
       throw Error("The active roster is full (53/53). Waive a player or move one to the practice squad first.");
-    if (p.status === "ir" && (p.irReturnWeek ?? 0) > s.week)
+    // BUG-003: seasonWeek advances through the playoffs, so an IR stint can end there too.
+    if (p.status === "ir" && (p.irReturnWeek ?? 0) > seasonWeek(s))
       throw Error(`${p.name} has not served the minimum IR absence; he can return in week ${p.irReturnWeek + 1}.`);
+    // BUG-004: restore the base salary the practice-squad wage replaced this league year.
+    const c = f.contracts[id];
+    if (["practice", "elevated"].includes(p.status) && c?.practiceBase) {
+      if (c.practiceBase.year === financeYear(s)) {
+        c.base[c.practiceBase.year - c.start] = c.practiceBase.base;
+        p.salary = c.practiceBase.salary;
+      }
+      delete c.practiceBase;
+    }
     p.status = "active";
     p.elevations = 0;
   } else if (destination === "ir") {
     if (!p.injury) throw Error(`${p.name} is healthy. Only injured players can go on injured reserve.`);
     p.status = "ir";
     p.starter = false;
-    p.irReturnWeek = s.week + f.rules.irWeeks;
+    p.irReturnWeek = seasonWeek(s) + f.rules.irWeeks;
   } else if (destination === "elevated") {
     if (p.status !== "practice") throw Error("Select a practice-squad player.");
     if ((p.elevations || 0) >= 3)

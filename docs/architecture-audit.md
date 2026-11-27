@@ -1,0 +1,91 @@
+# Architecture overview and audit notes (0.33 QA, phase 1)
+
+This is a map of how the game fits together, written for whoever fixes the bugs in
+`docs/bug-log.md`. It covers the seams that break most easily. Read it alongside `AGENTS.md` and
+`docs/handoff.md`.
+
+## Modules
+
+| Layer | Files | Notes |
+| --- | --- | --- |
+| Boot | `dist/index.html`, `bootstrap.mjs` | Loads the classic scripts in order (`game.js` → `match.js` → `atmosphere.js` → `stadium.js`). `stadium.js` imports `engine-bridge.mjs`, then `franchise/ui.mjs`. |
+| Classic globals | `game.js`, `match.js` | Global `let state`, `view`, `render()`, `save()`, `animating`, plus legacy views. Later modules wrap these functions: `commitMatch`, `advance`, `snap`, `beginLive` and others. |
+| Franchise UI shell | `franchise/ui.mjs` | `installFranchise`: the `F.*` actions, the `action()` transaction dispatcher, `settleRound`, `commitMatch`, the busy flag, then the async presentation install (calendar, career manager, guides). |
+| Domain | `franchise/*.mjs` without `-ui` | Pure functions over an explicit `s`, with no DOM. `state.mjs` owns migration, validation, `transact`, the cap ledger, roles, and now the league-clock helpers. |
+| Views | `franchise/*-ui.mjs`, `dist/ui/*.mjs` | String-template renderers on `views[...]`, plus `window.*` handlers (`Office`, `Ops`, `Calendar`, `MD`, `Career`, …). |
+| Engine | `dist/engine/*.mjs`, `franchise/fast-worker.mjs`, `franchise/play-calling.mjs` | The live game (`engine-bridge.mjs`) and the worker share `execution.mjs`, `rules.mjs` and play calling. Rendering never feeds back into results. |
+| Desktop | `desktop/main.cjs`, `protocol.cjs`, `preload.cjs`, `updater.cjs`, `smoke.cjs` | A sandboxed renderer on the `gridiron://game` protocol. The preload exposes only the update channels. The updater handles content swaps and app swaps through a helper process. |
+
+## State shape
+
+There is one root career object, `state`:
+
+- **Season fields:** `year`, `week`, `phase` (`season` | `playoffs` | `offseason`), `team`, `teams[32]` (standings), `schedule[week][]`, `playoffs.rounds[]`, `live` (the current match), `lastMatch`, `interviewPending`.
+- **Players:** `roster` (own players), `agents` (free agents), `prospects`.
+- **`franchise`** holds everything else:
+  - `clubs[32].players` (other rosters);
+  - `contracts`, `dead`, `capAdjustments` and `rollover`, which make up the cap ledger;
+  - `calendar` (the market stage; `leagueYear` drives `financeYear`) and `calendarSim` (the dated clock);
+  - `market`, `draft`, `postseason`;
+  - the narrative and support systems: `office`, `cinema`, `social`, `depth`, `medical`, `matchups`, `eventLog`, `pressRoom`, `arrivals`, `ceremonies`, `scoutDesk`, and others.
+
+Money is integer cents. Own players are never duplicated into `clubs[team].players`.
+
+The league clock catches people out. `s.week` counts regular-season rounds. After the last one it stays at `schedule.length` for the rest of the year: every playoff round and the whole offseason, until `rollSeason` sets it to 0 and increments `s.year`. Two other values keep moving:
+
+- `franchise.postseason.round`, during the playoffs;
+- `franchise.calendarSim.date`, all year.
+
+Note also that `financeYear(s)` is `s.year + 1` from the championship to camp.
+
+Use `S.periodKey(s)` for one slot per week, per playoff round or per offseason week. Use `S.seasonWeek(s)` for a week counter that advances through the playoffs. BUG-001, BUG-002, BUG-003 and BUG-005 all come from keying on `year:week`.
+
+## Data flow: one round
+
+1. **Calendar** (`calendar-core.mjs` is the clock authority). The holiday loop in `calendar-ui.mjs` (`Calendar.start`) asks `nextCalendarAction` for the next step: a day or a game.
+   - A day runs `advanceCalendarDay`. That covers facilities, offseason stages, `frontOfficeUpkeep`, the market days and rumors, through `advanceDate`, which also handles career time, scouting reports and ceremonies.
+   - A game runs `prepareCalendarGame`, then `settleRound`.
+   - The loop pauses if anything is urgent: `officeCounts(...).urgent`, `interviewPending` or an active cinema scene.
+2. **Rounds** (`ui.mjs` `settleRound`). It builds `roundJob`s (`matchday-sim.mjs`, seeded by year, week and playoff round) for every unplayed fixture except the finished live game, and runs them in a module `Worker` (`fast-worker.mjs`, 120 s timeout).
+3. **Match engine.** The worker runs the shared execution and rules reducers. Its results are scores, per-player stat records and decision logs.
+4. **Settlement** (`lifecycle.finishRound`). It works through scores and standings, then:
+   - `recordMatchups`, `processDevelopment`, `recordRound`, `processCoachRound`;
+   - `settleCalendarRound`, which is idempotent per round key;
+   - week or playoff advancement, then `reviewPromises`;
+   - the news round, board round, social round, depth round and medical week.
+
+   `commitMatch` then sets `interviewPending`, which is the postgame press conference.
+5. **News and inbox.** `newsroom.mjs` (`processNewsRound`, `syncOffice`) turns the event log (`event-bus.mjs`, with idempotent `emitGameEvent` keys) and the round results into stories, messages and pending decisions. `office-ui.mjs` renders them, and `ui/message-cards.mjs` draws the cards.
+
+## UI routing
+
+- **Opening a screen.** `W.open(route, tab)` (`presentation.mjs`, using `NAV_GROUPS` and `ROUTE_ALIASES`) sets `view`/`section` and calls `render()`. `W.back()` follows the in-app trail. `navigation-ui.mjs` owns the tabs.
+- **Applying a change.** Every mutation should go through `S.transact` (clone → mutate → validate → replace), usually via `action()` or a module's `mutate`. It is guarded by `busy`/`isBusy()`.
+- **While a sim is running.** `installMatchdaySim` wraps the match controls so they refuse to run while a worker owns the clock.
+
+## Save and load
+
+- `career-manager.mjs` keeps careers in IndexedDB (`save-store.mjs`, database `gridiron-careers-v1`).
+- `save()` sets a dirty flag and arms a 450 ms debounce.
+- `flush()` serialises synchronously, so it never captures a half-done mutation, and chains writes on `writeChain` so they never overlap.
+- `pagehide` and `visibilitychange` flush.
+- Loading runs `S.migrate` (additive; the `franchise.version === 1` branch), then `ensureCareerRatings`.
+- `game.js` keeps the old localStorage key for browsers without the career store.
+
+## Workers
+
+There are two workers, `settleRound` (every fixture in a round) and `MD.run` (live quick-sim to a target). Both spawn `fast-worker.mjs` per call. `MD.run` checks a match fingerprint (`applyMatchSegment`) before it applies a result; `settleRound` does not, and relies on `busy` to keep the state still.
+
+## Desktop shell
+
+- **Renderer.** `main.cjs` creates a sandboxed, context-isolated window. `protocol.cjs` serves `dist` with path and symlink checks.
+- **Updater.** `updater.cjs` downloads content or app updates from GitHub Releases. New content must call `updates:ready` within 45 s or it is rolled back.
+- **Smoke test.** `--gridiron-smoke-test` opens the workspace, runs a one-play worker and prints `GRIDIRON_SMOKE_OK`.
+
+## Fragile seams
+
+- **Week-keyed state.** Anything keyed or timed by `s.week` freezes from the wild card round to the next season. The fixed cases are BUG-001 to BUG-003; BUG-005 lists the rest.
+- **In-place settlement.** `settleRound` and `finishRound` mutate the global state. Only the calendar path rolls back on a throw (BUG-006).
+- **Duplicated rules.** Dead money (BUG-007), trade value and windows (BUG-009), practice-squad wages (BUG-010) and peak ages (BUG-011) each have more than one implementation, and they disagree.
+- **Late UI installation.** `installCalendarUI` and the career manager install asynchronously, after data fetches. Until then the legacy `F.holiday` and `F.stopHoliday` are live (BUG-017), and `Career.load` can interleave with a sim (BUG-013).
+- **Wrapped globals.** Several modules wrap the same classic globals in sequence (`commitMatch`, `advance`, `startCareer`, `beginLive`). Change install order carefully. A wrapper that throws before calling `previous` silently disables the rest.

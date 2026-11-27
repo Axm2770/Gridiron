@@ -177,7 +177,7 @@ function roomCard(x) {
     mid = `<div class="mt-rc-dx"><b>${e(c.label)}</b><small>${e(TREATMENTS[c.treatment]?.label ?? "Playing through")}</small></div><div class="mt-rc-meter"><span class="mt-cap">Risk</span>${blocks(agg * 100, 50, 8, agg >= 0.25 ? "bad" : "warn", `Aggravation risk ${pct(agg)} per game`)}<b>${pct(agg)}</b></div><small class="mt-rc-back">Plays this week · ${c.weeksPlayed || 0}/${c.trueWeeks} weeks managed</small>`;
   } else if (!(weeks > 0) && p.status === "ir") {
     // Healed but still on injured reserve: show him as fit and when he can come back, not as "Injury · 0 wk out".
-    const ready = (p.irReturnWeek ?? 0) <= state.week;
+    const ready = (p.irReturnWeek ?? 0) <= S.seasonWeek(state);
     mid = `<div class="mt-rc-dx"><b>Fit again</b><small>On injured reserve${c?.label ? ` · was ${e(c.label.toLowerCase())}` : ""}</small></div><div class="mt-rc-meter"><span class="mt-cap">Fit</span>${blocks(8, 8, 8, "good", "Healed")}<b>100%</b></div><small class="mt-rc-back">${ready ? "<b>Ready to activate</b> · frees an IR spot" : `IR eligible from week ${(p.irReturnWeek ?? 0) + 1}`}</small>`;
   } else {
     const dx = c?.label || p.medical?.diagnosis || "Injury",
@@ -187,7 +187,7 @@ function roomCard(x) {
   const healed = !(weeks > 0) && p.status === "ir",
     part = status.key === "risk" || healed ? null : c?.part || p.medical?.bodyPart || "body",
     figure = part ? bodySVG(injuryMarks(part, p.id), { width: 30, label: `${PART_LABEL[part] || part} injury` }) : bodySVG(wearMarks(p.wear || {}), { width: 30, label: "Joint wear" });
-  const irReady = p.status === "ir" && !(p.injury > 0) && (p.irReturnWeek ?? 0) <= state.week;
+  const irReady = p.status === "ir" && !(p.injury > 0) && (p.irReturnWeek ?? 0) <= S.seasonWeek(state);
   const actions = [
     status.key === "decision" ? `<button class="small" onclick="Med.toCase('${p.id}')">Decide treatment</button>` : "",
     p.injury > 0 && p.status !== "ir" && status.key !== "decision" ? `<button class="secondary small" ${canMove ? "" : `disabled title="${state.live ? "Roster moves wait until the game ends" : "Your role cannot make roster moves"}"`} onclick="Med.ir('${p.id}')" title="Frees a roster spot; he must stay on IR at least four weeks">Move to IR</button>` : "",

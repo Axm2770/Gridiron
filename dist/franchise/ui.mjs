@@ -1043,6 +1043,9 @@ function addStats(results) {
           stats[key] = (stats[key] || 0) + value;
     }
 }
+// BUG-006: everything after the worker await mutates the global state in place (stats, morale,
+// live=null, finishRound). The calendar holiday restores a clone on failure; commitMatch and the
+// legacy F.holiday below do not, so a throw inside finishRound leaves a half-settled round.
 async function settleRound({ live = null } = {}) {
   assertCanAdvance(state, { game: !!game() });
   let games =

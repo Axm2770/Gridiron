@@ -20,6 +20,8 @@ The current game includes the earlier franchise expansion, news/inbox/social vie
 | Event log / social engine / depth systems / Hub UI | `event-bus.mjs`, `social-engine.mjs`, `depth-systems.mjs`, `dashboard-ui.mjs`, `dist/ui/` — see `docs/overhaul-architecture.md` |
 | Arrivals, pixel-art cutscenes and news cards | `arrivals.mjs` diffs rosters and head coaches against `franchise.arrivals` (keyed to the career's coach profile) and emits own-club `Signing` / `CoachingMove` events plus newsroom `card` stories; `presentation/pixel-art.mjs` draws the sprites, cards and 2D scenes; styles in `dist/ui/pixel-art.css` |
 
+Architecture map, data flow and fragile seams: `docs/architecture-audit.md`. Known issues: `docs/bug-log.md`. League-clock helpers `periodKey`/`seasonWeek` in `state.mjs`: `s.week` is frozen from the playoffs to the next season, so never key per-week state on `year:week` alone.
+
 Paths in the table without a directory are under `dist/franchise/`. Consult exports directly rather than assuming an unseen API. Older implementation notes in README describe historical releases; this file and the calendar guide describe the current date-based holiday path.
 
 ## Persisted additions

@@ -69,6 +69,12 @@ const ranked = (s, ids) =>
         s.teams[b].w - s.teams[a].w ||
         s.teams[b].pf - s.teams[b].pa - (s.teams[a].pf - s.teams[a].pa),
     );
+// Settles one round in place: scores and standings, matchup log, development, records, coach
+// round, the calendar (settleCalendarRound is idempotent per newsRoundKey), then week/playoff
+// advancement and the news/board/social/depth/medical passes. It mutates `s` directly, so callers
+// that need atomicity must clone first (calendar-ui does; ui.mjs settleRound does not, BUG-006).
+// After the last regular round s.week stays at schedule.length for the rest of the year; use
+// periodKey/seasonWeek from state.mjs for anything that must move per playoff round (BUG-002/003/005).
 export function finishRound(s, results) {
   assertCanAdvance(s);
   // Moves settled with this round belong to the week being played, not the next one.
@@ -142,6 +148,9 @@ export function finishRound(s, results) {
       );
     }
   } else {
+    // BUG-003: the user's injuries heal one week per playoff round, as CPU injuries already do
+    // (development.mjs). This decrement used to run only in the regular-season branch.
+    for (let p of s.roster) p.injury = Math.max(0, p.injury - 1);
     let post = f.postseason;
     if (!post) {
       post = f.postseason = {

@@ -294,6 +294,10 @@ export function requireRole(s, area) {
       `As ${ROLE_TITLES[s.franchise.role] || s.franchise.role}, ${area} decisions are not yours to make. Your career role was set when the career began; start a new career or accept a job offer to take them on.`,
     );
 }
+// The single proration rule. contracts.cut(), blockers.mjs, market.remainingBonus and
+// cap-sheet.deadIfReleased use it with restructureBonuses; the expiry, retirement, void-year and
+// CPU-release paths in world.mjs/lifecycle.mjs still use Math.round(bonus / prorate) and skip
+// restructures, so their dead money can differ (BUG-007).
 export function bonusCharge(amount, term, index) {
   if (index < 0 || index >= term) return 0;
   return Math.floor(amount / term) + (index < amount % term ? 1 : 0);
@@ -315,6 +319,26 @@ export function capHit(c, year) {
   for (let v of c.incentives || [])
     if (v.year === year && v.type === "LTBE") value += v.amount;
   return value;
+}
+// League clock helpers (BUG-002, BUG-003). s.week stops at schedule.length after the last
+// regular-season round and stays there through every playoff round and the whole offseason; only
+// franchise.postseason.round and the calendar date keep moving. Anything that asks "has a week or
+// round passed?" must use these instead of `${s.year}:${s.week}` or s.week alone, or it freezes
+// from the wild card round until the next season. (Keys that still use s.week are listed under
+// BUG-005 in docs/bug-log.md.)
+// seasonWeek: a counter that also advances once per settled playoff round.
+export function seasonWeek(s) {
+  return (s.week || 0) + (s.phase === "playoffs" ? s.franchise?.postseason?.round || 0 : 0);
+}
+// periodKey: one slot per regular-season week (unchanged "year:week" form, so existing saves keep
+// matching), per playoff round, and per calendar week of the offseason.
+export function periodKey(s) {
+  if (s.phase === "playoffs") return `${s.year}:po${s.franchise?.postseason?.round || 0}`;
+  if (s.phase === "offseason") {
+    const day = Date.parse((s.franchise?.calendarSim?.date || "") + "T00:00:00Z");
+    return `${s.year}:off:${Number.isFinite(day) ? Math.floor(day / 604800000) : s.week}`;
+  }
+  return `${s.year}:${s.week}`;
 }
 export function financeYear(s) {
   return s.franchise.calendar.leagueYear || s.year;

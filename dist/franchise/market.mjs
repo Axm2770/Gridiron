@@ -362,6 +362,9 @@ function asset(s, team, id) {
 }
 
 
+// BUG-008: incoming hits include this year's bonus proration, but executeTrade zeroes the moved
+// contract's bonus and restructure bonuses (the old club keeps them as dead money), so the
+// preview overstates what the receiving club will actually carry.
 function capDelta(s, team, incoming, outgoing) {
   const year = financeYear(s);
   let delta = 0;
