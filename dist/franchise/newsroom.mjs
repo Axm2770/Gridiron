@@ -1,4 +1,6 @@
 import { dialogueConsequences } from "./career-systems.mjs";
+// Runtime-only use (inside syncOffice), so the conversations → press → newsroom cycle is safe.
+import { settleInterviewState } from "./conversations.mjs";
 // Original, deterministic career fiction. Never a live news feed.
 import * as S from "./state.mjs";
 // Board/team meetings and season reviews (functions only; safe under the import cycle).
@@ -647,8 +649,10 @@ export function syncOffice(s) {
         messageId: m?.id,
       });
   }
+  // BUG-001: clear an interview slot that can never be opened (already done, or no game).
+  settleInterviewState(s);
   if (s.interviewPending)
-    postMessage(s, `interview-${s.year}-${s.week}-${s.interviewPending.type}`, {
+    postMessage(s, `interview-${s.year}-${s.week}-r${s.interviewPending.round || 0}-${s.interviewPending.type}`, {
       title: "The press room is ready",
       summary: "Your postgame interview is waiting.",
       body: "Your response will be heard by the team, supporters and ownership. Attend the interview to deliver your message.",
@@ -659,7 +663,7 @@ export function syncOffice(s) {
       interview: true,
     });
   for (const m of o.messages) {
-    if (m.interview && !s.interviewPending && m.status === "info")
+    if (m.interview && !s.interviewPending && m.status !== "closed")
       m.status = "closed";
   }
   o.medicalTracking ??= {};

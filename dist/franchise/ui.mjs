@@ -1183,6 +1183,8 @@ commitMatch = async function () {
       type: "post",
       year: state.year,
       week: state.week,
+      // BUG-001: playoff games share week 17; the round tells their press conferences apart.
+      round: state.franchise?.postseason?.round || 0,
     };
     view = "Overview";
     closeModal();

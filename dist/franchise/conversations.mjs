@@ -25,6 +25,14 @@ export function conversationValid(s, c) {
     (c.type !== "half" || !!s.live?.halftime)
   );
 }
+// BUG-001: the week number stays at 17 through the playoffs (only franchise.postseason.round
+// moves), so a key of year:week:type matched the regular-season finale's postgame press
+// conference and every playoff press conference was refused as "already complete" while
+// interviewPending stayed set, trapping Continue. Keys now include the playoff round.
+export function conversationKey(s, type, id) {
+  const round = s.franchise?.postseason?.round || 0;
+  return `${s.year}:${s.week}${round ? `:po${round}` : ""}:${type}:${id || "team"}`;
+}
 export function createConversation(s, type = "player", id) {
   if (
     (type === "pre" && (!s.live || s.live.interviewDone)) ||
@@ -34,7 +42,7 @@ export function createConversation(s, type = "player", id) {
     throw Error("This interview or team talk is not available right now.");
   const p = id ? playerOf(s, id) : null;
   if (id && !p) throw Error("That player is no longer on your roster.");
-  const key = `${s.year}:${s.week}:${type}:${id || "team"}`;
+  const key = conversationKey(s, type, id);
   if ((s.franchise.cinema?.history || []).some((h) => h.key === key))
     throw Error("This conversation is already complete for this week.");
   const lead = s.roster
@@ -256,6 +264,9 @@ export function chooseResponse(s, index) {
     closeInterview(s, c, press);
   }
   else if (["pre", "post", "team", "half", "staff"].includes(c.type)) {
+    // BUG-001: a pre/post conversation without press data (e.g. started before 0.29) must
+    // still close its interview slot, or the "press conference" requirement never clears.
+    if (c.type === "pre" || c.type === "post") closeInterview(s, c, null);
     const people =
       c.type === "staff"
         ? s.franchise.clubs[s.team].staff.filter((x) =>
@@ -285,6 +296,7 @@ export function chooseResponse(s, index) {
     speaker: c.speaker,
     year: s.year,
     week: s.week,
+    round: s.franchise?.postseason?.round || 0,
     choices: structuredClone(c.choicesMade),
     delta,
     ...(press ? { press: press.changes } : {}),
@@ -350,4 +362,21 @@ export function reviewPromises(s) {
       p.morale = clamp(p.morale - 3, 20, 99);
     }
   }
+}
+
+// BUG-001 repair for existing saves: an interview slot that is already recorded as complete, or
+// a postgame interview with no game to talk about, can never be opened again, so the pending
+// flag (which makes Continue open the press room) is cleared. Safe to run on every load/sync.
+export function settleInterviewState(s) {
+  const pending = s?.interviewPending;
+  if (!pending) return false;
+  const history = s.franchise?.cinema?.history || [];
+  const done = history.some(
+    (h) => h.type === "post" && (h.key === conversationKey(s, "post") || (h.year === pending.year && h.week === pending.week && (h.round || 0) === (pending.round || 0))),
+  );
+  if (done || !s.lastMatch) {
+    s.interviewPending = null;
+    return true;
+  }
+  return false;
 }
