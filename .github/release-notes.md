@@ -29,7 +29,16 @@ Every file in this release was built by GitHub Actions from this tag, passed the
 
 If you have 0.24.1 or later, the game offers this update in-game: choose **Download now**, then **Restart now**. Your careers are untouched. On 0.23.0 or earlier, download this version once from this page.
 
-## New in 0.32.0: coaches who change, a game guide and a big bug sweep
+## New in 0.33.0: smarter opponents, one look, and a quality sweep
+
+- **Opponents adapt to you.** Coordinators read your tendencies by down, distance and field position and shift toward counters over a game. They only use what a sideline coach could see, need repeated evidence, are capped, and ease off when you mix things up. Clubs also remember how you played them, rivals for longer. Halftime and postgame reports show "How they adapted", and Tactics shows how predictable your play-calling is.
+- **Press conferences fixed.** Completed playoff press conferences no longer show as still required or trap Continue. Stuck saves repair themselves.
+- **One visual language.** Two typefaces, one type scale, sharp pixel crests and unified buttons and chips across every screen.
+- **Notifications that matter.** "Needs attention now" at the top of the inbox with buttons to act, one thread per injury, fewer rumours, the calendar pausing only for urgent items, and quiet mode and per-category settings.
+- **Fairer passing game.** Man coverage stays on top of deep routes and linebackers bite on play action only as often as you actually run, so spamming deep shots or play action no longer runs up 40-point games.
+- **Bug fixes:** the season clock during the playoffs and offseason (meetings, injuries, reputation, promises), rounds that roll back cleanly if a game fails, one dead-money and trade cap rule so the trade preview matches the real cap change, one practice-squad pay rule, correct draft log pick numbers, expired contracts no longer logged as releases, double-click guards in conversations and career loading, "Reload now" waiting for your save, and "Sim to next drive" at halftime.
+
+## Also new in 0.32.0: coaches who change, a game guide and a big bug sweep
 
 ### Coaches and staff change over time
 - Every coach's rating moves once a season. Age sets a tendency (young coaches improve, veterans slowly slip), but results against expectations, playoff runs, how much the players they coach improve, scheme fit and continuity all count, so an older coach on a winning, improving team can still get better.
