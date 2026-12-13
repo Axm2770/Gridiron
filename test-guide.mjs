@@ -76,8 +76,10 @@ assert.deepEqual(MOOD_BANDS.map(([m, l]) => [m, l]), [[75, "Happy"], [60, "Conte
 assert.ok(text.includes("Happy at 75+, Content 60+, Unsettled 45+"), "mood bands");
 const board = src("dist/franchise/boardroom.mjs");
 assert.ok(/security >= 80\s*\? "Secure"/.test(board) && text.includes("Secure 80+, Stable 60+, Under pressure 40+, Hot seat below 40"), "job security bands");
-const dev = src("dist/franchise/development.mjs");
-for (const [pos, age] of [["QB", 29], ["RB", 25], ["CB", 26], ["K", 32]]) assert.match(dev, new RegExp(`${pos}: ${age},`), `${pos} peaks at ${age}`);
+// The one age curve (age-curve.mjs, BUG-011) that development and the market both read.
+const { PEAK_AGES } = await import("./dist/franchise/age-curve.mjs");
+for (const [pos, age] of [["QB", 29], ["RB", 25], ["CB", 26], ["K", 32]]) assert.equal(PEAK_AGES[pos], age, `${pos} peaks at ${age}`);
+assert.ok(text.includes("Vary your calls and the read fades") && text.includes("two-high"), "the guide explains adaptive opponents");
 const { fourthChart } = await import("./dist/franchise/tactics.mjs");
 assert.equal(fourthChart("Aggressive")[0].cells[1], "Go", "aggressive goes for it on 4th & 1 from your own 30–44");
 assert.ok(!fourthChart("Balanced").some((r) => r.cells.includes("Go")), "balanced never goes for it outside the trailing-late rule");

@@ -4,13 +4,14 @@
 // contracts.mjs/state.mjs and are reused here, never re-implemented.
 import { random, clamp } from "../engine/random.mjs";
 import { identitySeed } from "./newgens.mjs";
-import { MILLION, capLedger, capHit, roster, log, financeYear, bonusCharge, playerSnap, capWorse } from "./state.mjs";
+import { MILLION, capLedger, capHit, roster, log, financeYear, bonusCharge, playerSnap, capWorse, periodKey, remainingProration, tradeCapMove } from "./state.mjs"; // periodKey: BUG-005
 import { setCooldown, cooldownRemaining, fanReaction, coachReputation } from "./career-systems.mjs";
 import { reactTo } from "./social-engine.mjs";
 import { ensureCalendar, leagueDates, seasonAnchor, addDays } from "./calendar-core.mjs";
 import { scoutRange } from "./scouting.mjs";
 import { roleBlocker, capShortfall, rosterFull, rosterLimit, activeCount, blockerText, moneyText, liveFixes } from "./blockers.mjs";
 import { clubStanding, conductProfile, injuryProfile, yearsPastPeak } from "./market-profile.mjs";
+import { draftOrder } from "./draft-order.mjs";
 
 // Clubs live in a classic-script global in the browser; Node tests run without it.
 const clubTable = () => (typeof clubs !== "undefined" ? clubs : globalThis.clubs);
@@ -161,13 +162,16 @@ export function ensurePickLedger(s) {
   const f = s.franchise;
   f.pickLedger ??= [];
   const first = upcomingDraftYear(s);
+  // BUG-020: one id set per call instead of a some() scan per pick (448 x 448 comparisons), and
+  // the array is only rebuilt when a past year actually needs pruning.
+  const have = new Set(f.pickLedger.map((x) => x.id));
   for (const year of [first, first + 1])
     for (let round = 1; round <= 7; round++)
       for (let team = 0; team < 32; team++) {
         const id = `pk-${year}-${round}-${team}`;
-        if (!f.pickLedger.some((x) => x.id === id)) f.pickLedger.push({ id, year, round, original: team, owner: team });
+        if (!have.has(id)) f.pickLedger.push({ id, year, round, original: team, owner: team });
       }
-  f.pickLedger = f.pickLedger.filter((x) => x.year >= s.year);
+  if (f.pickLedger.some((x) => x.year < s.year)) f.pickLedger = f.pickLedger.filter((x) => x.year >= s.year);
   return f.pickLedger;
 }
 
@@ -186,8 +190,14 @@ export function applyPickOwnership(s, picks, draftYear) {
 // Value chart: smooth exponential decay by overall slot (#1 ≈ 1000, #32 ≈ 380, #100 ≈ 55).
 export const slotValue = (slot) => Math.round(1000 * Math.exp(-0.0315 * (slot - 1)) + 8);
 
+// BUG-012: once the postseason is over (offseason, before that year's draft) the order is known:
+// the real draft order (draft-order.mjs) puts playoff exits after the rest and the champion at 32.
+// Before then the W-L estimate stands in.
 export function projectedSlot(s, pick) {
-  const order = Array.from({ length: 32 }, (_, i) => i).sort((a, b) => (s.teams[a].w - s.teams[a].l) - (s.teams[b].w - s.teams[b].l) || (s.teams[a].rating ?? 0) - (s.teams[b].rating ?? 0)),
+  const settled = s.phase === "offseason" && upcomingDraftYear(s) === s.year + 1 && s.playoffs?.rounds?.length,
+    order = settled
+      ? draftOrder(s)
+      : Array.from({ length: 32 }, (_, i) => i).sort((a, b) => (s.teams[a].w - s.teams[a].l) - (s.teams[b].w - s.teams[b].l) || (s.teams[a].rating ?? 0) - (s.teams[b].rating ?? 0)),
     inRound = pick.year === upcomingDraftYear(s) ? order.indexOf(pick.original) + 1 : 16;
   return (pick.round - 1) * 32 + inRound;
 }
@@ -362,26 +372,23 @@ function asset(s, team, id) {
 }
 
 
-function capDelta(s, team, incoming, outgoing) {
+// BUG-008: one rule (state.tradeCapMove) for the preview and executeTrade. The receiving club
+// carries the cap hit minus this year's bonus proration (the bonus stays with the old club);
+// the sending club loses the hit and books every remaining bonus charge as dead money.
+export function capDelta(s, team, incoming, outgoing) {
   const year = financeYear(s);
   let delta = 0;
-  for (const a of incoming) if (a.kind === "player") delta += capHit(s.franchise.contracts[a.id], year);
+  for (const a of incoming) if (a.kind === "player") delta += tradeCapMove(s.franchise.contracts[a.id], year).carried;
   for (const a of outgoing)
     if (a.kind === "player") {
-      const c = s.franchise.contracts[a.id];
-      // Base salary leaves; any remaining prorated bonus accelerates into dead money now.
-      delta -= capHit(c, year);
-      delta += remainingBonus(s, c);
+      const move = tradeCapMove(s.franchise.contracts[a.id], year);
+      delta += move.dead - move.hit;
     }
   return delta;
 }
 
 function remainingBonus(s, c) {
-  if (!c) return 0;
-  let remaining = 0;
-  for (const bonus of [{ amount: c.bonus, year: c.start, term: c.prorate }, ...(c.restructureBonuses || [])])
-    for (let y = Math.max(financeYear(s), bonus.year); y < bonus.year + bonus.term; y++) remaining += bonusCharge(bonus.amount, bonus.term, y - bonus.year);
-  return remaining;
+  return remainingProration(c, financeYear(s));
 }
 
 // Everything that stops a deal regardless of value, each with a suggested fix.
@@ -622,7 +629,7 @@ export function executeTrade(s, proposal, { aiOffer = false } = {}) {
     const list = from === s.team ? s.roster : roster(s, from),
       p = list.find((x) => x.id === id),
       c = s.franchise.contracts[id];
-    const dead = remainingBonus(s, c);
+    const dead = tradeCapMove(c, financeYear(s)).dead; // BUG-008: the same rule as the preview
     if (dead) s.franchise.dead.push({ playerId: id, team: from, year: financeYear(s), amount: dead, reason: "Trade bonus acceleration" });
     if (c) {
       c.bonus = 0;
@@ -645,11 +652,11 @@ export function executeTrade(s, proposal, { aiOffer = false } = {}) {
   if (s.roster.filter((p) => !p.status || p.status === "active").length > limit) throw Error(`Make roster room first: this trade would put you over ${limit} players.`);
   const describe = (ids, team) => ids.map((id) => (id.startsWith("pk-") ? pickLabel(s, ensurePickLedger(s).find((x) => x.id === id)) : (team === s.team ? s.roster : roster(s, team)).find((x) => x.id === id)?.name ?? id)).join(", ");
   const headline = `${describe(proposal.get || [], s.team)} acquired from the ${clubName(s, partner)}`;
-  fanReaction(s, `trade:${s.year}:${s.week}:${partner}:${(proposal.give || []).join(",")}`, clamp((verdict.sends - verdict.receives) / 150 - beloved.reduce((n, x) => n + ({ legend: 2, icon: 1.5, favourite: 0.75 })[x.standing.level], 0), -4, 3), headline, { topic: "Trades" });
+  fanReaction(s, `trade:${periodKey(s)}:${partner}:${(proposal.give || []).join(",")}`, clamp((verdict.sends - verdict.receives) / 150 - beloved.reduce((n, x) => n + ({ legend: 2, icon: 1.5, favourite: 0.75 })[x.standing.level], 0), -4, 3), headline, { topic: "Trades" });
   for (const x of beloved) log(s, "Fans react", `Supporters are upset to see ${x.p.name}, ${x.standing.label}, traded away after ${x.standing.tenure} seasons.`);
   const picks = (ids) => ids.filter((id) => id.startsWith("pk-")).map((id) => ({ name: pickLabel(s, ensurePickLedger(s).find((x) => x.id === id)), pos: "Draft pick" }));
   log(s, "Trade agreed", `${headline} for ${describe(proposal.give || [], partner)}.`, "club", { kind: "transaction", type: "trade", partner: clubName(s, partner), incoming: [...received.map(playerSnap), ...picks(proposal.get || [])], outgoing: [...sent.map(playerSnap), ...picks(proposal.give || [])] });
-  reactTo(s, `trade:${s.year}:${s.week}:${partner}:${(proposal.give || []).join(",")}`, { kind: "Trade", headline, playerId: received[0]?.id, playerName: received[0]?.name, tags: [verdict.mode.toLowerCase(), deadlinePressure(s) > 0.5 ? "deadline" : "regular"] });
+  reactTo(s, `trade:${periodKey(s)}:${partner}:${(proposal.give || []).join(",")}`, { kind: "Trade", headline, playerId: received[0]?.id, playerName: received[0]?.name, tags: [verdict.mode.toLowerCase(), deadlinePressure(s) > 0.5 ? "deadline" : "regular"] });
   s.franchise.market.history ??= [];
   s.franchise.market.history.unshift({ year: s.year, week: s.week, partner, give: proposal.give, get: proposal.get, headline });
   return { sent, received, verdict };
@@ -692,7 +699,9 @@ export function processMarketWeek(s, roundKey) {
     const offer = { id: `offer-${roundKey}-${n}`, partner, playerId: p.id, give: [p.id], get: pkg, value: total, status: "open", expires: tradeDeadline(s), week: s.week };
     desk.offers.push(offer);
     made.push(offer);
-    log(s, "Trade offer received", `The ${clubName(s, partner)} offer ${pkg.length} pick${pkg.length > 1 ? "s" : ""} for ${p.name}.`);
+    log(s, "Trade offer received", `The ${clubName(s, partner)} offer ${pkg.length} pick${pkg.length > 1 ? "s" : ""} for ${p.name}. It stays open until the trade deadline (week ${offer.expires}).`);
+    // The inbox message follows the offer and closes when it is accepted, declined or expires (BUG-029).
+    f.events[0].ref = { kind: "offer", id: offer.id };
   }
   return made;
 }

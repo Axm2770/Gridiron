@@ -94,7 +94,7 @@ try {
       .then(async (started) => {
         if (updatedNotice && started && started.result?.outcome !== "applied") started.loader.showUpdatedCard(updates, updatedNotice);
         const banner = await import("./ui/update-banner.mjs");
-        banner.installUpdateBanner(updates);
+        banner.installUpdateBanner(updates, { save: saveActiveCareer }); // BUG-019
       })
       .catch((error) => console.error("Update banner:", error));
   }

@@ -1,6 +1,8 @@
 // Postgame report dialog (match.js postgameReport): a pixel scoreboard, quarter line, paired stat bars
 // and key plays as cards, instead of a plain box score and a run-on sentence of highlights.
 // postgameModel() is pure (tested in test-postgame-report.mjs); postgameHTML() renders it.
+// "How they adapted" summarises the opponent's scouting memory (franchise/adaptive-ai.mjs).
+import { adaptationSummary } from "../franchise/adaptive-ai.mjs";
 
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -49,6 +51,7 @@ export function postgameModel(m, { club = (t) => ({ abbr: `T${t + 1}`, name: `Te
     compare,
     plays: keyPlays(m.events || [], sides),
     total: num(m.plays),
+    adapted: userSide < 0 ? null : adaptationSummary(m),
   };
 }
 
@@ -113,7 +116,26 @@ export function postgameHTML(md, { logo = () => "", actions = "", phase = "final
         )
         .join("")
     : `<li class="pg-play empty"><span class="pg-text">No scoring plays or turnovers recorded.</span></li>`;
-  return `<div class="pg-report${half ? " pg-half" : ""}"><div class="pg-head"><span class="pg-kicker">${half ? "Halftime report · End of Q2" : `Postgame report · Final${md.overtime ? " / OT" : ""}`}</span>${resultChip}</div><div class="pg-board">${team(md.home, 0)}<div class="pg-score"><b class="${md.winner === 0 ? "win" : ""}">${md.home.score}</b><i>–</i><b class="${md.winner === 1 ? "win" : ""}">${md.away.score}</b></div>${team(md.away, 1)}</div>${quarters}<div class="pg-cols"><section class="pg-box"><h4>Team stats <small>${esc(md.home.abbr)} · ${esc(md.away.abbr)}</small></h4><div class="pg-stats">${bars}</div></section><section class="pg-box"><h4>${half ? "First-half plays" : "Key plays"} <small>${md.total} snaps</small></h4><ol class="pg-plays">${plays}</ol></section></div>${actions ? `<div class="modal-actions pg-actions">${actions}</div>` : ""}</div>`;
+  return `<div class="pg-report${half ? " pg-half" : ""}"><div class="pg-head"><span class="pg-kicker">${half ? "Halftime report · End of Q2" : `Postgame report · Final${md.overtime ? " / OT" : ""}`}</span>${resultChip}</div><div class="pg-board">${team(md.home, 0)}<div class="pg-score"><b class="${md.winner === 0 ? "win" : ""}">${md.home.score}</b><i>–</i><b class="${md.winner === 1 ? "win" : ""}">${md.away.score}</b></div>${team(md.away, 1)}</div>${quarters}<div class="pg-cols"><section class="pg-box"><h4>Team stats <small>${esc(md.home.abbr)} · ${esc(md.away.abbr)}</small></h4><div class="pg-stats">${bars}</div></section><section class="pg-box"><h4>${half ? "First-half plays" : "Key plays"} <small>${md.total} snaps</small></h4><ol class="pg-plays">${plays}</ol></section></div>${adaptedHTML(md.adapted, half)}${actions ? `<div class="modal-actions pg-actions">${actions}</div>` : ""}</div>`;
+}
+
+const ypp = (x) => (x == null ? "–" : x.toFixed(1));
+/** The "How they adapted" box: the opponent's reads, the snaps they countered and what it cost. */
+export function adaptedHTML(a, half = false) {
+  if (!a) return "";
+  const tone = { Predictable: "bad", Balanced: "warn", Varied: "good" };
+  const meter = (label, x) =>
+    `<div class="pg-pred"><span>${label}</span><b class="${tone[x.label]}">${esc(x.label)}</b>${x.top ? `<small>${x.top.fam === "twoHigh" ? "Base two-deep zone: nothing unusual to attack" : `${esc(x.top.label)} on ${Math.round(x.top.share * 100)}% of snaps`}</small>` : ""}</div>`;
+  const notes = a.notes.length
+    ? a.notes.map((n) => `<li class="${n.kind === "off" ? "good" : "bad"}"><time>${esc(n.time)}</time><span>${esc(n.text)}</span></li>`).join("")
+    : `<li class="good"><span>${a.countered ? "They tried the odd counter, but nothing you did stood out enough to sit on." : "No adjustments: your calls gave them nothing to sit on."}</span></li>`;
+  const rows = a.rows.length
+    ? `<table class="pg-adapt-table"><thead><tr><th>Your play type</th><th>Countered</th><th>1st half</th><th>${half ? "" : "2nd half"}</th></tr></thead><tbody>${a.rows
+        .map((r) => `<tr><td>${esc(r.label)}</td><td>${r.countered} snaps</td><td>${ypp(r.first)} yds/play <small>· ${r.firstPlays} plays</small></td><td>${half ? "" : `${ypp(r.second)} yds/play <small>· ${r.secondPlays} plays</small>`}</td></tr>`)
+        .join("")}</tbody></table>`
+    : "";
+  const prior = a.prior?.w ? `<p class="pg-adapt-prior">They came in with ${a.prior.meetings ? `film from ${a.prior.meetings} earlier ${a.prior.meetings === 1 ? "meeting" : "meetings"}` : "league film of your games"}${a.prior.rival ? " (division rival)" : ""}.</p>` : "";
+  return `<section class="pg-box pg-adapt"><h4>How they adapted <small>${a.countered} counter ${a.countered === 1 ? "call" : "calls"}</small></h4>${prior}<div class="pg-preds">${meter("Your play-calling", a.offense)}${meter("Your defense", a.defense)}</div><ol class="pg-adapt-notes">${notes}</ol>${rows}</section>`;
 }
 
 const halftimeShown = new Set();

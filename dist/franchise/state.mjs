@@ -294,9 +294,72 @@ export function requireRole(s, area) {
       `As ${ROLE_TITLES[s.franchise.role] || s.franchise.role}, ${area} decisions are not yours to make. Your career role was set when the career began; start a new career or accept a job offer to take them on.`,
     );
 }
+// The single proration rule: a bonus of `amount` spread over `term` league years, the remainder
+// cents going to the first years.
 export function bonusCharge(amount, term, index) {
   if (index < 0 || index >= term) return 0;
   return Math.floor(amount / term) + (index < amount % term ? 1 : 0);
+}
+// The single dead-money rule (BUG-007). Every path that ends a contract (release, CPU roster
+// moves, expiry with void years, retirement, trades, practice-squad poaching) books
+// acceleratedDead: the signing bonus and every restructure bonus still to be charged from `year`
+// on, plus the remaining guaranteed base unless the path says the guarantee is not owed
+// (`guarantees: false` for retirement and a player leaving under a new contract elsewhere).
+const bonusesOf = (c) => [{ amount: c.bonus || 0, year: c.start, term: c.prorate || 1 }, ...(c.restructureBonuses || [])];
+export function remainingProration(c, year) {
+  if (!c) return 0;
+  let n = 0;
+  for (const b of bonusesOf(c))
+    for (let y = Math.max(year, b.year); y < b.year + b.term; y++) n += bonusCharge(b.amount, b.term, y - b.year);
+  return n;
+}
+export function currentProration(c, year) {
+  if (!c) return 0;
+  return bonusesOf(c).reduce((n, b) => n + bonusCharge(b.amount, b.term, year - b.year), 0);
+}
+export function remainingGuarantees(c, year) {
+  if (!c) return 0;
+  return (c.guarantees || []).slice(Math.max(0, year - c.start)).reduce((n, v) => n + v, 0);
+}
+export function acceleratedDead(c, year, { guarantees = true } = {}) {
+  if (!c) return 0;
+  return remainingProration(c, year) + (guarantees ? remainingGuarantees(c, year) : 0);
+}
+// BUG-008: what a traded contract costs each side this league year. The old club keeps every
+// remaining bonus charge as dead money and the bonus leaves the contract, so the receiving club
+// carries the cap hit minus this year's proration. capDelta (the preview) and executeTrade use it.
+export function tradeCapMove(c, year) {
+  if (!c || c.ended) return { dead: 0, carried: 0, hit: 0 };
+  const hit = capHit(c, year);
+  return { hit, dead: remainingProration(c, year), carried: hit - currentProration(c, year) };
+}
+// BUG-010: the one practice-squad move. Every path (movePlayer, trimRoster, the user's front-office
+// upkeep, CPU upkeep and CPU camp cuts) goes through these, so the practice-squad wage replaces
+// this league year's base salary whoever makes the move, and a promotion in the same league year
+// restores it (BUG-004). The wage never drops below this year's guarantee and never raises a
+// salary that was already lower.
+export const PRACTICE_WAGE = 0.4 * MILLION;
+export function toPracticeSquad(s, p, year = financeYear(s)) {
+  p.status = "practice";
+  const c = s.franchise.contracts[p.id];
+  if (!c || c.ended) return;
+  const slot = year - c.start;
+  if (slot < 0 || slot >= c.years) return;
+  if (c.practiceBase?.year !== year) c.practiceBase = { year, base: c.base[slot] ?? 0, salary: p.salary };
+  const wage = Math.min(c.practiceBase.base, Math.max(PRACTICE_WAGE, c.guarantees?.[slot] || 0));
+  c.base[slot] = wage;
+  p.salary = Math.round(wage / MILLION * 100) / 100;
+}
+export function fromPracticeSquad(s, p, status = "active", year = financeYear(s)) {
+  const c = s.franchise.contracts[p.id];
+  if (["practice", "elevated"].includes(p.status) && c?.practiceBase) {
+    if (c.practiceBase.year === year && !c.ended) {
+      c.base[c.practiceBase.year - c.start] = c.practiceBase.base;
+      p.salary = c.practiceBase.salary;
+    }
+    delete c.practiceBase;
+  }
+  p.status = status;
 }
 export function capHit(c, year) {
   if (!c || c.ended) return 0;
@@ -315,6 +378,55 @@ export function capHit(c, year) {
   for (let v of c.incentives || [])
     if (v.year === year && v.type === "LTBE") value += v.amount;
   return value;
+}
+// League clock helpers (BUG-002, BUG-003). s.week stops at schedule.length after the last
+// regular-season round and stays there through every playoff round and the whole offseason; only
+// franchise.postseason.round and the calendar date keep moving. Anything that asks "has a week or
+// round passed?" must use these instead of `${s.year}:${s.week}` or s.week alone, or it freezes
+// from the wild card round until the next season (BUG-001..003, BUG-005). Regular-season-only
+// keys (rivalry previews, halftime adjustments) may still use s.week.
+// seasonWeek: a league-year week counter. It equals s.week in the regular season, advances once
+// per settled playoff round, and keeps advancing once per calendar week through the offseason
+// (BUG-005: it used to fall back to s.week there, i.e. back below the playoff values, so a timer
+// started in the playoffs ran backwards). Compare it together with s.year: it restarts at 0 when
+// rollSeason starts the next season.
+export function seasonWeek(s) {
+  const week = s.week || 0;
+  if (s.phase === "playoffs") return week + (s.franchise?.postseason?.round || 0);
+  if (s.phase === "offseason") {
+    const after = week + (s.franchise?.postseason?.round || 0) + 1,
+      day = Date.parse((s.franchise?.calendarSim?.date || "") + "T00:00:00Z");
+    // Weeks since 1 September of the season year: the championship falls around week 23, so
+    // this only takes over once the calendar has moved past the playoffs.
+    return Number.isFinite(day) ? Math.max(after, Math.floor((day - Date.UTC(s.year, 8, 1)) / 604800000)) : after;
+  }
+  return week;
+}
+// promiseClock (BUG-005): promises carry `dueAt` in seasonWeek units; older ones only have `due`
+// in s.week units, which equals seasonWeek in the regular season. `over` is the number of weeks
+// past due (a promise from an earlier season is always overdue).
+export function promiseClock(s, promise) {
+  const now = seasonWeek(s),
+    due = promise.dueAt ?? promise.due ?? 0;
+  if (promise.year > s.year) return { due: false, over: -1 };
+  if (promise.year < s.year) return { due: true, over: Infinity };
+  return { due: now >= due, over: now - due };
+}
+// phaseKey: the slot key for once-per-period effects that used `${year}:${phase}:${week}`
+// (reputation, social mood, the arrivals story cap). Regular-season keys keep that exact form so
+// existing `seen` lists still dedupe; playoff rounds and offseason weeks use periodKey (BUG-005).
+export function phaseKey(s) {
+  return s.phase === "playoffs" || s.phase === "offseason" ? `${s.phase}:${periodKey(s)}` : `${s.year}:${s.phase}:${s.week}`;
+}
+// periodKey: one slot per regular-season week (unchanged "year:week" form, so existing saves keep
+// matching), per playoff round, and per calendar week of the offseason.
+export function periodKey(s) {
+  if (s.phase === "playoffs") return `${s.year}:po${s.franchise?.postseason?.round || 0}`;
+  if (s.phase === "offseason") {
+    const day = Date.parse((s.franchise?.calendarSim?.date || "") + "T00:00:00Z");
+    return `${s.year}:off:${Number.isFinite(day) ? Math.floor(day / 604800000) : s.week}`;
+  }
+  return `${s.year}:${s.week}`;
 }
 export function financeYear(s) {
   return s.franchise.calendar.leagueYear || s.year;

@@ -23,6 +23,8 @@ import { icon, searchKey } from "./presentation.mjs";
 import { rosterLimit, rosterSpotFixes } from "./blockers.mjs";
 import { notice } from "../ui/notice.mjs";
 import "./fixes.mjs";
+import { tierOf, suppressed, isTask as taskOpen, attention, attentionIndex, ensurePreferences } from "./notify.mjs";
+import { headerIndicator, screenNotices, inboxAlerts, settingsNotifications, installNotifyUI } from "./notify-ui.mjs";
 import { trimPlan } from "./personnel.mjs";
 import { storyArt } from "../presentation/pixel-art.mjs";
 import { heightInches } from "./player-catalog.mjs";
@@ -71,7 +73,7 @@ const metrics = (arr) =>
 const panel = (title, body, extra = "") =>
   `<section class="panel office-panel"><div class="panel-head"><h2>${title}</h2>${extra}</div><div class="office-pad">${body}</div></section>`;
 export function installOfficeUI({ views, isBusy, getSection }) {
-  let inbox = { category: "All", filter: "All", query: "", selected: null, page: 0 },
+  let inbox = { category: "All", filter: "All", query: "", selected: null, page: 0, showFiled: false },
     news = {
       scope: "All",
       category: "All",
@@ -135,34 +137,41 @@ export function installOfficeUI({ views, isBusy, getSection }) {
   const messageTime = (m) =>
     m.date?new Date(m.date+"T00:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",month:"short",day:"numeric",year:"numeric"}):
     `${m.year} · ${m.phase === "offseason" ? "Offseason" : "Week " + (m.week + 1)}`;
-  const isTask = (m) =>
-    m.status === "pending" ||
-    (m.interview && m.status !== "closed") ||
-    (m.promiseKey && m.status !== "closed");
+  const isTask = taskOpen;
+  // Priority groups (notify.mjs): open urgent items, then open important items, then the rest,
+  // newest first inside each group. Muted (quiet mode / category off) messages are filed out of
+  // sight unless "Show filed" is on; urgent items and tasks are never muted.
+  const tier = (m) => tierOf(state, m);
+  // The groups hold exactly the messages the header badge counts (notify.attentionIndex).
+  let groupIndex = null;
+  const groupOf = (m) => {
+    const t = (groupIndex ??= attentionIndex(state)).get(m.id);
+    return t === "urgent" ? 0 : t === "important" ? 1 : 2;
+  };
+  const GROUP_LABELS = ["Urgent · needs you now", "Important", "Everything else"];
+  const filedCount = () => allMessages().filter((m) => suppressed(state, m)).length;
   function filteredMessages() {
-    const rank = (m) =>
-      isTask(m)
-        ? m.priority === "urgent"
-          ? 0
-          : m.priority === "important"
-            ? 1
-            : 2
-        : 3;
+    groupIndex = null;
     return allMessages()
       .filter(
         (m) =>
+          (inbox.showFiled || !suppressed(state, m)) &&
           (inbox.category === "All" ||
             (inbox.category === "Decisions" && isTask(m)) ||
             m.category === inbox.category) &&
           (inbox.filter === "All" ||
             (inbox.filter === "Unread" && !m.read) ||
             (inbox.filter === "Saved" && m.bookmarked) ||
-            (inbox.filter === "Needs response" && isTask(m))) &&
+            (inbox.filter === "Needs response" && isTask(m)) ||
+            (inbox.filter === "Urgent" && groupOf(m) === 0) ||
+            (inbox.filter === "Important" && groupOf(m) === 1)) &&
           searchKey(m.title + " " + m.summary + " " + m.source).includes(
             searchKey(inbox.query),
           ),
       )
-      .sort((a, b) => rank(a) - rank(b));
+      .map((m, i) => [m, i])
+      .sort(([a, i], [b, j]) => groupOf(a) - groupOf(b) || i - j)
+      .map(([m]) => m);
   }
   // Inbox: a paged message list (no inner scroll box) beside the reading pane. Rows are a fixed
   // height so a page of INBOX_PAGE keeps the list the same size; styles in desk.css (ib-*).
@@ -185,7 +194,9 @@ export function installOfficeUI({ views, isBusy, getSection }) {
           ? badge("Replied", "good")
           : m.status === "delegated"
             ? badge("Delegated")
-            : "";
+            : m.status === "closed" && m.closedStep !== undefined
+              ? badge("Resolved", "good")
+              : "";
   const inboxPager = (pg) =>
     pg.pages > 1
       ? `<div class="ib-pager"><button class="secondary small" onclick="Office.inboxPage(-1)" ${pg.page <= 0 ? "disabled" : ""} aria-label="Previous page">◀ Prev</button><span>${pg.from}–${pg.to} of ${pg.total}</span><button class="secondary small" onclick="Office.inboxPage(1)" ${pg.page >= pg.pages - 1 ? "disabled" : ""} aria-label="Next page">Next ▶</button></div>`
@@ -194,10 +205,12 @@ export function installOfficeUI({ views, isBusy, getSection }) {
     const all = filteredMessages(),
       pg = pageOf(all, inbox.page, INBOX_PAGE);
     inbox.page = pg.page;
+    let lastGroup = -1;
     const rows = pg.rows
       .map(
         (m) =>
-          `<button class="inbox-row ib-row ${m.id === inbox.selected ? "selected" : ""} ${!m.read ? "unread" : ""} ${m.priority === "urgent" && isTask(m) ? "urgent" : ""}" onclick="Office.select('${m.id}')" aria-current="${m.id === inbox.selected}">${senderAvatar(m)}<span class="ib-row-main"><span class="ib-row-top"><b>${esc(m.source)}</b><time>${messageTime(m)}</time></span><span class="ib-row-title">${m.priority === "urgent" && isTask(m) ? '<i class="ib-prio" title="Urgent">!</i>' : ""}${esc(m.title)}</span><span class="ib-row-tags">${badge(m.category)}${statusChip(m)}${m.bookmarked ? '<span class="saved-star" title="Saved">★</span>' : ""}</span></span>${!m.read ? '<span class="new-dot" aria-label="Unread"></span>' : ""}</button>`,
+          (groupOf(m) !== lastGroup ? `<div class="ib-group ib-group-${(lastGroup = groupOf(m))}" role="presentation">${GROUP_LABELS[lastGroup]}</div>` : "") +
+          `<button class="inbox-row ib-row ${m.id === inbox.selected ? "selected" : ""} ${!m.read ? "unread" : ""} ${groupOf(m) === 0 ? "urgent" : groupOf(m) === 1 ? "important" : ""}" onclick="Office.select('${m.id}')" aria-current="${m.id === inbox.selected}">${senderAvatar(m)}<span class="ib-row-main"><span class="ib-row-top"><b>${esc(m.source)}</b><time>${messageTime(m)}</time></span><span class="ib-row-title">${groupOf(m) === 0 ? '<i class="ib-prio" title="Urgent">!</i>' : ""}${esc(m.title)}</span><span class="ib-row-tags">${badge(m.category)}${statusChip(m)}${m.bookmarked ? '<span class="saved-star" title="Saved">★</span>' : ""}</span></span>${!m.read ? '<span class="new-dot" aria-label="Unread"></span>' : ""}</button>`,
       )
       .join("");
     return (
@@ -256,7 +269,7 @@ export function installOfficeUI({ views, isBusy, getSection }) {
       locked = isBusy() || state.live,
       copy = renderMessageBody(m, cardContext());
     loadMessageCardStyles();
-    return `<article class="message-detail ib-msg${copy.cards ? " ib-msg-cards" : ""}"><div class="message-topline ib-msg-top">${badge(m.category)}${m.priority === "urgent" ? badge("Urgent", "danger") : m.priority === "important" ? badge("Important", "amber") : ""}<span>${messageTime(m)}</span><button class="icon-button ib-star ${m.bookmarked ? "positive" : ""}" aria-label="${m.bookmarked ? "Unsave" : "Save"} message" onclick="Office.bookmark('${m.id}')">${m.bookmarked ? "★" : "☆"}</button></div><h2>${esc(m.title)}</h2><div class="message-sender ib-sender">${senderAvatar(m, 44)}<span><b>${esc(m.source)}</b><small>To ${esc(state.coach.name)} · ${esc(state.franchise.role)}</small></span></div><div class="message-copy ib-copy">${copy.html}</div>${
+    return `<article class="message-detail ib-msg${copy.cards ? " ib-msg-cards" : ""}"><div class="message-topline ib-msg-top">${badge(m.category)}${tier(m) === "urgent" ? badge("Urgent", "danger") : tier(m) === "important" ? badge("Important", "amber") : badge("General")}<span>${messageTime(m)}</span><button class="icon-button ib-star ${m.bookmarked ? "positive" : ""}" aria-label="${m.bookmarked ? "Unsave" : "Save"} message" onclick="Office.bookmark('${m.id}')">${m.bookmarked ? "★" : "☆"}</button></div><h2>${esc(m.title)}</h2><div class="message-sender ib-sender">${senderAvatar(m, 44)}<span><b>${esc(m.source)}</b><small>To ${esc(state.coach.name)} · ${esc(state.franchise.role)}</small></span></div><div class="message-copy ib-copy">${copy.html}</div>${m.updates?.length ? `<section class="ib-updates" aria-label="Updates"><span class="eyebrow">UPDATES ON THIS MATTER</span>${m.updates.map((u) => `<p><b>${esc(u.title)}</b> <small>${u.date ? new Date(u.date + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }) : `${u.year} · W${u.week + 1}`}</small><br>${esc(u.body)}</p>`).join("")}</section>` : ""}${m.status === "closed" && m.closedStep !== undefined && m.outcome && !m.response ? `<p class="ib-resolved">${badge("Resolved", "good")} ${esc(m.outcome)}</p>` : ""}${
       p && !copy.coversPlayer
         ? `<div class="message-player ib-player">${playerLink(p, state.team)}<div class="ib-player-meter"><small>Morale</small>${meterBlocks(p.morale ?? 75)}<b>${num(p.morale, 0)}%</b></div><div class="ib-player-meter"><small>Trust</small>${meterBlocks(p.coachTrust ?? 60)}<b>${num(p.coachTrust ?? 60, 0)}%</b></div></div>`
         : !p && m.playerId && !copy.cards
@@ -280,12 +293,14 @@ export function installOfficeUI({ views, isBusy, getSection }) {
   views.Inbox = () => {
     loadDeskStyles();
     const counts = officeCounts(state),
+      att = attention(state),
       rows = filteredMessages(),
-      all = allMessages();
+      all = allMessages().filter((m) => inbox.showFiled || !suppressed(state, m)),
+      filed = filedCount();
     if (!rows.some((m) => m.id === inbox.selected)) inbox.selected = pageOf(rows, inbox.page, INBOX_PAGE).rows[0]?.id || rows[0]?.id || null;
     const filterCount = { All: all.length, Unread: all.filter((m) => !m.read).length, "Needs response": all.filter(isTask).length, Saved: all.filter((m) => m.bookmarked).length };
     const tile = (label, value, tone, filter) => `<button class="ib-tile ${tone} ${inbox.filter === filter ? "on" : ""}" onclick="Office.inboxFilter('filter','${filter}')"><small>${label}</small><b>${value}</b></button>`;
-    return `<div class="ib-page"><div class="ib-head"><div class="ib-tiles">${tile("Unread", counts.unread, counts.unread ? "" : "dim", "Unread")}${tile("Decisions", counts.pending, counts.pending ? "warn" : "dim", "Needs response")}${tile("Urgent", counts.urgent, counts.urgent ? "bad" : "dim", "Needs response")}${tile("Saved", filterCount.Saved, "dim", "Saved")}</div><button class="secondary small" onclick="Office.markAll()">Mark all read</button></div><div class="inbox-toolbar ib-toolbar"><div class="ib-seg" role="tablist" aria-label="Inbox filters">${["All", "Unread", "Needs response", "Saved"].map((v) => `<button role="tab" aria-selected="${v === inbox.filter}" class="${v === inbox.filter ? "on" : ""}" onclick="Office.inboxFilter('filter','${v}')">${v}<i>${filterCount[v]}</i></button>`).join("")}</div><div class="table-search ib-search">${icon("search")}<input type="search" aria-label="Search inbox" placeholder="Search sender, subject…" value="${esc(inbox.query)}" oninput="Office.searchInbox(this.value)"></div></div><div class="ib-cats" role="tablist" aria-label="Inbox category">${CATEGORIES.map((c) => `<button role="tab" aria-selected="${c === inbox.category}" class="${c === inbox.category ? "on" : ""}" onclick="Office.inboxFilter('category','${c}')">${c === "All" ? "" : `<span class="ib-cat-dot ${catClass(c)}"></span>`}${c === "All" ? "All categories" : c}</button>`).join("")}</div><div class="inbox-workspace ib-work"><section class="inbox-list ib-list" aria-label="Messages"><div class="inbox-list-heading ib-list-head"><b id="inbox-message-count">${rows.length} messages</b><span>Priority · newest</span></div><div id="inbox-list">${inboxList()}</div></section><section id="inbox-detail" class="inbox-reading ib-read" aria-label="Selected message">${messageDetail()}</section></div></div>`;
+    return `<div class="ib-page"><div class="ib-head"><div class="ib-tiles">${tile("Urgent", att.urgent, att.urgent ? "bad" : "dim", "Urgent")}${tile("Important", att.important, att.important ? "warn" : "dim", "Important")}${tile("Decisions", counts.pending, counts.pending ? "warn" : "dim", "Needs response")}${tile("Unread", filterCount.Unread, filterCount.Unread ? "" : "dim", "Unread")}</div><button class="secondary small" onclick="Office.markAll()">Mark all read</button></div><div class="inbox-toolbar ib-toolbar"><div class="ib-seg" role="tablist" aria-label="Inbox filters">${["All", "Unread", "Needs response", "Saved"].map((v) => `<button role="tab" aria-selected="${v === inbox.filter}" class="${v === inbox.filter ? "on" : ""}" onclick="Office.inboxFilter('filter','${v}')">${v}<i>${filterCount[v]}</i></button>`).join("")}</div><div class="table-search ib-search">${icon("search")}<input type="search" aria-label="Search inbox" placeholder="Search sender, subject…" value="${esc(inbox.query)}" oninput="Office.searchInbox(this.value)"></div></div>${inboxAlerts(state)}${filed ? `<p class="ib-filed">${ensurePreferences(office()).quiet ? "Quiet mode is on: " : ""}${filed} general message${filed === 1 ? " is" : "s are"} filed by your News & workflow settings. <button class="link" onclick="Office.showFiled(${!inbox.showFiled})">${inbox.showFiled ? "Hide filed" : "Show filed"}</button> <button class="link" onclick="Office.settings('News & workflow')">Settings</button></p>` : ""}<div class="ib-cats" role="tablist" aria-label="Inbox category">${CATEGORIES.map((c) => `<button role="tab" aria-selected="${c === inbox.category}" class="${c === inbox.category ? "on" : ""}" onclick="Office.inboxFilter('category','${c}')">${c === "All" ? "" : `<span class="ib-cat-dot ${catClass(c)}"></span>`}${c === "All" ? "All categories" : c}</button>`).join("")}</div><div class="inbox-workspace ib-work"><section class="inbox-list ib-list" aria-label="Messages"><div class="inbox-list-heading ib-list-head"><b id="inbox-message-count">${rows.length} messages</b><span>Priority · newest</span></div><div id="inbox-list">${inboxList()}</div></section><section id="inbox-detail" class="inbox-reading ib-read" aria-label="Selected message">${messageDetail()}</section></div></div>`;
   };
   // Newsroom: a pixel broadsheet. Each page of NEWS_PAGE stories opens with a lead story, two
   // briefs beside it, then a grid. Styles in desk.css (nw-*).
@@ -668,7 +683,7 @@ export function installOfficeUI({ views, isBusy, getSection }) {
       )}</select></label><div class="settings-row"><span><b>Voice check</b><small>Preview the selected voice.</small></span><button class="secondary" onclick="broadcast.preview()">Preview voice</button></div></div>`;
   }
   function settingsNews() {
-    return `<div class="settings-section"><p class="settings-note">Urgent club messages always reach your inbox. Following controls the news feed.</p><label class="settings-row"><span><b>Pause simulations for urgent decisions</b><small>Stops after the current round when a new urgent choice is waiting.</small></span><input type="checkbox" aria-label="Pause on urgent inbox decisions" ${office().preferences.pauseOnUrgent ? "checked" : ""} onchange="Office.preference('pauseOnUrgent',this.checked)"></label><label class="settings-row"><span><b>League news volume</b><small>Number of wider-league results delivered each round.</small></span><select aria-label="League news volume" onchange="Office.preference('newsFrequency',this.value)">${opts(["Minimal", "Normal", "Extensive"], office().preferences.newsFrequency)}</select></label><h3>Follow franchises</h3><p>Choose Following in News to read only these teams.</p><div class="follow-team-grid">${clubs.map((c, i) => `<label><input type="checkbox" aria-label="Follow ${esc(cname(i))}" ${office().followedTeams.includes(i) ? "checked" : ""} onchange="Office.followTeam(${i},this.checked)">${logo(i)}<span>${esc(c[2])}</span></label>`).join("")}</div></div>`;
+    return `<div class="settings-section">${settingsNotifications(state)}<h3 class="settings-subhead">News</h3><label class="settings-row"><span><b>League news volume</b><small>Number of wider-league results delivered each round.</small></span><select aria-label="League news volume" onchange="Office.preference('newsFrequency',this.value)">${opts(["Minimal", "Normal", "Extensive"], office().preferences.newsFrequency)}</select></label><h3>Follow franchises</h3><p>Choose Following in News to read only these teams.</p><div class="follow-team-grid">${clubs.map((c, i) => `<label><input type="checkbox" aria-label="Follow ${esc(cname(i))}" ${office().followedTeams.includes(i) ? "checked" : ""} onchange="Office.followTeam(${i},this.checked)">${logo(i)}<span>${esc(c[2])}</span></label>`).join("")}</div></div>`;
   }
   views.Settings = () =>
     `<div class="settings-workspace"><nav class="settings-nav" aria-label="Settings sections">${["Interface", "Match & audio", "News & workflow", "Data & tools"].map((v) => `<button class="${v === settingsTab ? "active" : ""}" onclick="Office.settings('${v}')">${icon(v === "Interface" ? "filter" : v === "Match & audio" ? "mic" : v === "News & workflow" ? "bell" : "database")}<span>${v}</span>${icon("chevron")}</button>`).join("")}</nav><section class="panel settings-content">${
@@ -1028,6 +1043,16 @@ export function installOfficeUI({ views, isBusy, getSection }) {
         ensureOffice(s).preferences[k] = v;
       });
     },
+    notifyCategory(k, v) {
+      mutate((s) => {
+        ensureOffice(s).preferences.categories[k] = !!v;
+      });
+    },
+    showFiled(v) {
+      inbox.showFiled = !!v;
+      inbox.page = 0;
+      render();
+    },
     followTeam(t, v) {
       mutate((s) => {
         const o = ensureOffice(s);
@@ -1078,7 +1103,7 @@ export function installOfficeUI({ views, isBusy, getSection }) {
         .stories.filter((a) => a.team === state.team)
         .slice(0, 3);
     return (
-      `<div class="office-pulse"><div><span class="pulse-icon">${icon("bell")}</span><span><b>${c.pending ? c.pending + " decisions on your desk" : "Your office is up to date"}</b><small>${c.unread} unread messages · ${c.urgent} urgent</small></span></div><button onclick="W.open('Inbox')">Open inbox ${icon("arrow")}</button><button class="secondary" onclick="W.open('Analysis')">Team analysis</button></div>` +
+      `<div class="office-pulse"><div><span class="pulse-icon">${icon("bell")}</span><span><b>${c.pending ? c.pending + " decisions on your desk" : "Your office is up to date"}</b><small>${attention(state).urgent} urgent · ${attention(state).important} important</small></span></div><button onclick="W.open('Inbox')">Open inbox ${icon("arrow")}</button><button class="secondary" onclick="W.open('Analysis')">Team analysis</button></div>` +
       oldOverview().replace(
         /<section class="panel news-panel">[\s\S]*?<\/section>/,
         `<section class="panel news-panel"><div class="panel-head"><h2>Inside the franchise</h2><button class="link" onclick="W.open('News')">All news ${icon("arrow")}</button></div>${list.map((a) => `<button class="dashboard-story" onclick="Office.readStory('${a.id}')"><span>${badge(a.category)} ${a.year} · W${a.week + 1}</span><b>${esc(a.title)}</b><small>${esc(a.body)}</small>${icon("chevron")}</button>`).join("")}</section>`,
@@ -1091,15 +1116,21 @@ export function installOfficeUI({ views, isBusy, getSection }) {
     S.migrate(state);
     syncOffice(state);
     oldRender();
-    const c = officeCounts(state),
-      h = document.querySelector("header>div");
-    if (h && !h.querySelector(".office-inbox-trigger"))
-      h.insertAdjacentHTML(
-        "afterbegin",
-        `<button class="office-inbox-trigger" aria-label="Inbox, ${c.unread} unread" onclick="W.open('Inbox')">${icon("bell")}${c.unread ? `<b>${c.unread > 99 ? "99+" : c.unread}</b>` : ""}</button>`,
-      );
+    const h = document.querySelector("header>div");
+    // Header indicator: open urgent + important items (notify.mjs attention), red when urgent.
+    h?.querySelector(".office-inbox-trigger")?.remove();
+    if (h) h.insertAdjacentHTML("afterbegin", headerIndicator(state));
     const nav = document.querySelector("[data-inbox-count]");
-    if (nav) nav.textContent = c.unread || "";
+    if (nav) nav.textContent = attention(state).total || "";
+    // One urgent strip and up to two contextual nudges on the screens they concern.
+    const app = document.getElementById("app");
+    app?.querySelector(":scope > .gd-notify-host")?.remove();
+    const notes = app ? screenNotices(state, document.body.dataset.route) : "";
+    if (notes) {
+      const title = app.querySelector(":scope > .title-row");
+      if (title) title.insertAdjacentHTML("afterend", notes);
+      else app.insertAdjacentHTML("afterbegin", notes);
+    }
     document.querySelector(".density-toggle")?.remove();
     let settingsHost = document.querySelector(".sidebar-settings");
     if (!settingsHost) {
@@ -1112,6 +1143,7 @@ export function installOfficeUI({ views, isBusy, getSection }) {
     );
     if (settingsButton) settingsHost.replaceChildren(settingsButton);
   };
+  installNotifyUI(globalThis);
   const originalClose = closeModal;
   closeModal = function () {
     originalClose();

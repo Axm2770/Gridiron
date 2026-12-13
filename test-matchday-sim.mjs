@@ -184,6 +184,16 @@ let atBreak = simulateGame(job(half.match, "halftime"));
 assert.equal(atBreak.plays, 0);
 assert(atBreak.match.halftime);
 assert(simTargetPlan(q4.match, "halftime").reached(q4.match, 0));
+// BUG-033: "next drive" from halftime kicks off the second half and plays the receiving team's
+// drive, whichever team had the ball when the half ended (it used to make no progress when the
+// home team did).
+for (const poss of [0, 1]) {
+  const atHalf = structuredClone(half.match);
+  atHalf.poss = poss;
+  const drive = simulateGame(job(atHalf, "drive"));
+  assert(drive.plays > 0 && drive.match.quarter === 3 && !drive.match.halftime, `a drive is played from halftime (poss ${poss})`);
+  assert.equal(drive.match.poss, 0, "the drive ends with the ball going back to the home team");
+}
 console.log(
   "PASS: play/5 plays/possession/quarter/halftime/quarter jumps/final targets; halftime and OT boundaries; full-vs-segmented deterministic scores/statistics; resumable seeds; stale/duplicate rejection; live state preservation; no premature season advancement.",
 );

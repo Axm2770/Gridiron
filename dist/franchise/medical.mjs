@@ -7,7 +7,7 @@ import { identitySeed } from "./newgens.mjs";
 import { applyMood } from "./newsroom.mjs";
 import { ensurePlayerRatings, refreshPlayerRating } from "./ratings.mjs";
 import { movePlayer } from "./personnel.mjs";
-import { log, MILLION } from "./state.mjs";
+import { log, MILLION, seasonWeek } from "./state.mjs";
 
 /* ------------------------------------------------------------------ catalogue */
 // weeks: base range for the conservative path. Options scale it. longTerm applies once on return.
@@ -163,7 +163,8 @@ export function openCase(s, p) {
     status: "decision",
     preference: playerPreference(s, p),
     options: def.options,
-    opened: { year: s.year, week: s.week },
+    // `at` is seasonWeek (BUG-003): s.week alone never changes during the playoffs.
+    opened: { year: s.year, week: s.week, at: seasonWeek(s) },
     aggravations: 0,
   };
   m.cases[p.id] = c;
@@ -228,7 +229,7 @@ export function chooseTreatment(s, playerId, option, { delegated = false } = {})
     log(s, "Surgical complication", `${p.name}'s recovery will take longer than planned (${weeks} weeks).`, "club", injuryCard(s, p, { weeks, status: "setback", lead: "The recovery will take longer than planned." }));
   }
   p.injury = t.playsNow ? 0 : weeks;
-  if (option === "ir") p.irReturnWeek = s.week + Math.max(4, weeks);
+  if (option === "ir") p.irReturnWeek = seasonWeek(s) + Math.max(4, weeks);
   Object.assign(c, { status: t.playsNow ? "playing-through" : "treating", treatment: option, weeksOut: weeks, chosen: { year: s.year, week: s.week, delegated }, outlook });
   p.medical = { ...(p.medical || {}), weeks: p.injury, treatment: t.label };
   if (outlook.trust)
@@ -280,7 +281,7 @@ export function processMedicalWeek(s, roundKey) {
     if (!c) continue;
     if (c.status === "decision") {
       // Undecided cases default to the staff recommendation after a round, so the game never stalls.
-      if (c.opened.week !== s.week || c.opened.year !== s.year) {
+      if ((c.opened.at ?? c.opened.week) !== seasonWeek(s) || c.opened.year !== s.year) {
         try {
           chooseTreatment(s, p.id, recommendedTreatment(s, c), { delegated: true });
         } catch {
@@ -298,7 +299,8 @@ export function processMedicalWeek(s, roundKey) {
       if (p.injury <= 0) {
         c.status = "cleared";
         c.returned = { year: s.year, week: s.week };
-        c.reinjuryUntil = s.week + 4;
+        c.reinjuryUntil = seasonWeek(s) + 4;
+        c.reinjuryYear = s.year; // BUG-005: the window ends with the season
         applyLongTerm(p, c.outlook?.longTerm, s.year);
         m.history.unshift({ ...c });
         m.history = m.history.slice(0, 60);
@@ -326,11 +328,12 @@ export function processMedicalWeek(s, roundKey) {
         events.push({ kind: "aggravated", playerId: p.id });
       } else if (c.weeksPlayed >= c.trueWeeks) {
         c.status = "cleared";
-        c.reinjuryUntil = s.week + 3;
+        c.reinjuryUntil = seasonWeek(s) + 3;
+        c.reinjuryYear = s.year;
         m.history.unshift({ ...c });
         events.push({ kind: "healed", playerId: p.id });
       }
-    } else if (c.status === "cleared" && (c.reinjuryUntil ?? -1) > s.week && p.injury === 0) {
+    } else if (c.status === "cleared" && (c.reinjuryYear ?? c.returned?.year ?? s.year) === s.year && (c.reinjuryUntil ?? -1) > seasonWeek(s) && p.injury === 0) {
       const risk = INJURIES[c.type].reinjury * (TREATMENTS[c.treatment]?.risk ?? 1) * (1 - d.prevention) * 0.25;
       if (rng() < risk) {
         p.injury = Math.max(2, Math.round(c.trueWeeks * 0.8));

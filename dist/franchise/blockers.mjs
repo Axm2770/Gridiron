@@ -7,7 +7,7 @@
 //   { kind: "dealRemove", side, id, label } { kind: "freeAgents", pos?, label }
 // Domain modules throw blockerText(...) so the same wording appears in toasts, disabled buttons
 // and tests.
-import { MILLION, capHit, capLedger, bonusCharge, financeYear, allowed, roster, ROLE_TITLES, capWorse } from "./state.mjs";
+import { MILLION, capHit, capLedger, acceleratedDead, financeYear, allowed, roster, ROLE_TITLES, capWorse } from "./state.mjs";
 import { cooldownRemaining } from "./career-systems.mjs";
 
 export const moneyText = (cents) => `$${(Math.abs(cents) / MILLION).toFixed(1)}M`;
@@ -39,10 +39,7 @@ export const activeCount = (s, team = s.team) => roster(s, team).filter((p) => !
 export function releaseSavings(s, c) {
   if (!c || c.ended) return 0;
   const year = financeYear(s);
-  let dead = c.guarantees.slice(Math.max(0, year - c.start)).reduce((a, b) => a + b, 0);
-  for (const b of [{ amount: c.bonus, year: c.start, term: c.prorate }, ...(c.restructureBonuses || [])])
-    for (let y = Math.max(year, b.year); y < b.year + b.term; y++) dead += bonusCharge(b.amount, b.term, y - b.year);
-  return capHit(c, year) - dead;
+  return capHit(c, year) - acceleratedDead(c, year); // BUG-007: the shared rule
 }
 // Dead money an immediate release leaves on the cap (what was charged but doesn't leave).
 export function releaseDeadMoney(s, c) {

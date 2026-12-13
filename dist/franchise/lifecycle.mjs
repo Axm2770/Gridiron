@@ -7,6 +7,7 @@ import {
 } from "./career-systems.mjs";
 import { recordRound } from "./records.mjs";
 import { recordMatchups } from "./matchups.mjs";
+import { recordScouting } from "./adaptive-ai.mjs";
 import { freezeAwards } from "./awards.mjs";
 import {
   processRumors,
@@ -41,6 +42,9 @@ import {
   POS,
   basicContract,
   bonusCharge,
+  acceleratedDead,
+  toPracticeSquad,
+  fromPracticeSquad,
 } from "./state.mjs";
 import { weekly, marketDay, settleMarketRound, cpuRosterUpkeep, pruneFreeAgents, frontOfficeUpkeep } from "./world.mjs";
 import { seasonAwards } from "./history.mjs";
@@ -69,6 +73,12 @@ const ranked = (s, ids) =>
         s.teams[b].w - s.teams[a].w ||
         s.teams[b].pf - s.teams[b].pa - (s.teams[a].pf - s.teams[a].pa),
     );
+// Settles one round in place: scores and standings, matchup log, development, records, coach
+// round, the calendar (settleCalendarRound is idempotent per newsRoundKey), then week/playoff
+// advancement and the news/board/social/depth/medical passes. It mutates `s` directly, so callers
+// that need atomicity must clone first (ui.mjs settleRound goes through matchday-sim commitRound, which settles a clone; BUG-006).
+// After the last regular round s.week stays at schedule.length for the rest of the year; use
+// periodKey/seasonWeek from state.mjs for anything that must move per playoff round (BUG-002/003/005).
 export function finishRound(s, results) {
   assertCanAdvance(s);
   // Moves settled with this round belong to the week being played, not the next one.
@@ -98,6 +108,8 @@ export function finishRound(s, results) {
       }
   }
   recordMatchups(s, games, roundInfo);
+  // Opponents keep film of the user's tendencies for their next meeting (adaptive-ai.mjs).
+  recordScouting(s, results);
   processDevelopment(s, results);
   recordRound(s, results, roundInfo);
   processCoachRound(s, results, roundInfo);
@@ -142,6 +154,9 @@ export function finishRound(s, results) {
       );
     }
   } else {
+    // BUG-003: the user's injuries heal one week per playoff round, as CPU injuries already do
+    // (development.mjs). This decrement used to run only in the regular-season branch.
+    for (let p of s.roster) p.injury = Math.max(0, p.injury - 1);
     let post = f.postseason;
     if (!post) {
       post = f.postseason = {
@@ -287,9 +302,8 @@ export function rollSeason(s) {
         expired.push(p);
         if (c && !c.ended) {
           c.ended = true;
-          let amount =
-            Math.max(0, c.start + c.prorate - year) *
-            Math.round(c.bonus / c.prorate);
+          // BUG-007: remaining bonus charges accelerate; a retiring player forfeits guarantees.
+          let amount = acceleratedDead(c, year, { guarantees: false });
           if (amount)
             f.dead.push({
               team,
@@ -305,9 +319,7 @@ export function rollSeason(s) {
       if (c && !c.ended && year >= c.start + c.years) {
         expired.push(p);
         c.ended = true;
-        let dead =
-          Math.max(0, c.start + c.prorate - year) *
-          Math.round(c.bonus / c.prorate);
+        let dead = acceleratedDead(c, year); // BUG-007
         if (dead)
           f.dead.push({
             team,
@@ -394,7 +406,10 @@ export function rollSeason(s) {
         }
         for (let p of list.slice().sort((a, b) => b.ovr - a.ovr))
           if (keep.size < 53) keep.add(p.id);
-        for (let p of list) p.status = keep.has(p.id) ? "active" : "practice";
+        // BUG-010: camp cuts use the shared practice-squad move (wage, restore on promotion).
+        for (let p of list)
+          if (keep.has(p.id)) fromPracticeSquad(s, p, "active", year);
+          else toPracticeSquad(s, p, year);
         let practice = list
           .filter((p) => p.status === "practice")
           .sort((a, b) => b.ovr - a.ovr);
@@ -404,9 +419,7 @@ export function rollSeason(s) {
           f.dead.push({
             team,
             year,
-            amount:
-              Math.max(0, c.start + c.prorate - year) *
-              Math.round(c.bonus / c.prorate),
+            amount: acceleratedDead(c, year), // BUG-007
             reason: "CPU camp release",
             playerId: p.id,
           });

@@ -32,7 +32,25 @@ function view(s) {
   }
 }
 
-export function installUpdateBanner(api) {
+// BUG-019: `save` flushes the debounced autosave to the career store; "Reload now" / "Restart
+// now" wait for it, so the last 450 ms of play are not left to a pagehide write that may not finish.
+export function installUpdateBanner(api, { save = null } = {}) {
+  let saving = false;
+  const reloadAfterSave = async () => {
+    if (saving) return;
+    saving = true;
+    bar.querySelectorAll("button").forEach((b) => (b.disabled = true));
+    try {
+      await save?.();
+    } catch (error) {
+      saving = false;
+      render();
+      const text = bar.querySelector(".gd-update-text");
+      if (text) text.textContent = `Your career couldn't be saved (${error?.message || error}), so the game did not reload. Export a backup, then try again.`;
+      return;
+    }
+    api.reload();
+  };
   const bar = document.createElement("div");
   bar.className = "gd-update";
   bar.setAttribute("role", "status");
@@ -50,7 +68,7 @@ export function installUpdateBanner(api) {
   bar.addEventListener("click", (event) => {
     const act = event.target.closest("[data-act]")?.dataset.act;
     if (act === "install") api.download();
-    else if (act === "reload") api.reload();
+    else if (act === "reload") reloadAfterSave();
     else if (act === "release") api.openRelease();
     else if (act === "retry") api.check();
     else if (act === "later") {

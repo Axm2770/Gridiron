@@ -1,7 +1,7 @@
 // Read-only numbers behind the Contracts cap sheet (expansion-ui.mjs contractsView): the cap
 // split, multi-season commitments, each contract's season timeline and what a release would
 // cost. Pure functions over explicit state; nothing here changes a contract.
-import { capHit, capLedger, bonusCharge, financeYear } from "./state.mjs";
+import { capHit, capLedger, acceleratedDead, financeYear } from "./state.mjs";
 
 // Whole blocks lit for a block meter: never more than `cells`, and at least one for any
 // positive value so small numbers stay visible.
@@ -59,11 +59,7 @@ export const yearsLeft = (c, year) => Math.max(0, c.start + c.years - Math.max(y
 // prorated bonus charges plus the remaining guaranteed base. Mirrors contracts.cut().
 export function deadIfReleased(c, year) {
   if (!c || c.ended) return 0;
-  let remaining = 0;
-  for (const b of [{ amount: c.bonus || 0, year: c.start, term: c.prorate || 1 }, ...(c.restructureBonuses || [])])
-    for (let y = Math.max(year, b.year); y < b.year + b.term; y++) remaining += bonusCharge(b.amount, b.term, y - b.year);
-  const guarantee = (c.guarantees || []).slice(Math.max(0, year - c.start)).reduce((n, v) => n + v, 0);
-  return remaining + guarantee;
+  return acceleratedDead(c, year); // BUG-007: the shared rule
 }
 
 // Status for one ledger row: final season, extension window and the cost of a release.

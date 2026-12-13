@@ -87,7 +87,9 @@ export function recordTransactions(s, stampOverride = null) {
     if (!type) continue;
     // A deal that ran its full term (processed at the new league year) expired; it was not a release.
     const deal = f.contracts?.[id];
-    if (type === "released" && deal && deal.start + deal.years <= s.year) type = "expired";
+    // BUG-021: expiry runs at the new league year (market day 3), when financeYear is s.year + 1;
+    // comparing with s.year logged every deal ending that league year as a release.
+    if (type === "released" && deal && deal.start + deal.years <= financeYear(s)) type = "expired";
     const team = Number.isInteger(next) ? next : prev,
       p = clubList(s, team).find((q) => q.id === id) ||
         (s.agents || []).find((q) => q.id === id) ||

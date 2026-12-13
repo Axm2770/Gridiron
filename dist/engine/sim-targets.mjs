@@ -42,6 +42,11 @@ export function simTargetPlan(match, target = "final") {
     if (target === "halftime") return Boolean(m.halftime) || m.quarter > 2;
     if (/^q[234]$/.test(target)) return m.quarter >= Number(target[1]);
     if (m.halftime && !start.halftime) return true;
+    // BUG-033: starting at halftime, nothing is reached until the second half has kicked off.
+    // m.poss still holds the last first-half possession there, so "drive" (poss !== 1) used to
+    // count as reached before the resume whenever the home team had the ball at the half, and
+    // "Sim to next drive" made no progress from halftime.
+    if (m.halftime) return false;
     if (target === "quarter") return m.quarter > endQuarter;
     if (target === "play") return plays >= 1;
     if (target === "five") return plays >= 5;

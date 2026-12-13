@@ -207,7 +207,11 @@ assert(
 );
 let guards = 0;
 while (s.franchise.draft.cursor < s.franchise.draft.picks.length) {
+  const overall = s.franchise.draft.cursor + 1;
   P.draftPick(s, s.prospects[0].id);
+  // BUG-014: the log card shows the number of the pick just made, not the next user pick.
+  const card = s.franchise.events.find((e) => e.title === "Draft selection");
+  assert.equal(card.data.terms.find((x) => x.label === "Pick").value, `#${overall}`);
   assert(++guards <= 7);
 }
 assert.equal(s.franchise.draft.log.length, 223);

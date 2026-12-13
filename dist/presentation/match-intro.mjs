@@ -42,7 +42,7 @@ export function introHTML(card) {
 const CSS = `
 .gd-match-intro{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none;background:#05070d;color:#fff;overflow:hidden}
 .gd-match-intro::backdrop{background:#05070d}
-.gd-match-intro .mi-stage{position:relative;width:100%;height:100%;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 120%,color-mix(in srgb,var(--home) 55%,#05070d) 0%,#05070d 70%);font-family:'Barlow Condensed',Arial,sans-serif}
+.gd-match-intro .mi-stage{position:relative;width:100%;height:100%;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 120%,color-mix(in srgb,var(--home) 55%,#05070d) 0%,#05070d 70%);font-family:var(--gd-display)}
 .gd-match-intro .mi-sweep{position:absolute;inset:-20%;background:linear-gradient(105deg,transparent 40%,color-mix(in srgb,var(--away) 60%,transparent) 50%,transparent 60%);animation:mi-sweep 7s linear both}
 .gd-match-intro .mi-scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;text-align:center;padding:16px}
 .gd-match-intro .mi-scene h1{margin:0;font-size:clamp(34px,7vw,92px);font-weight:900;letter-spacing:.02em;line-height:1;text-transform:uppercase}
@@ -54,7 +54,7 @@ const CSS = `
 .gd-match-intro .mi-matchup{flex-direction:row;flex-wrap:wrap;gap:clamp(12px,4vw,60px);animation:mi-scene 2.8s 2.4s both}
 .gd-match-intro .mi-team{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:min(42vw,280px);padding:clamp(12px,2vw,24px);border-top:6px solid var(--tc);background:linear-gradient(#ffffff10,#ffffff03)}
 .gd-match-intro .mi-away{animation:mi-in-left .7s 2.5s both}.gd-match-intro .mi-home{animation:mi-in-right .7s 2.7s both}
-.gd-match-intro .mi-team img{width:clamp(64px,10vw,120px);height:auto;filter:none!important;image-rendering:auto!important}
+.gd-match-intro .mi-team img{width:clamp(64px,10vw,120px);height:auto;filter:none!important}
 .gd-match-intro .mi-team h2{margin:0;display:flex;flex-direction:column;font-size:clamp(14px,1.8vw,20px);font-weight:600;color:#cfd9e6;text-transform:uppercase}
 .gd-match-intro .mi-team h2 b{font-size:clamp(28px,4.4vw,56px);font-weight:900;color:#fff;line-height:1}
 .gd-match-intro .mi-team p{margin:0;display:flex;gap:12px;font-size:clamp(14px,1.8vw,20px);font-weight:700}

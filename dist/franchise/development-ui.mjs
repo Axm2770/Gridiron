@@ -1,3 +1,4 @@
+import { PEAK_AGES } from "./age-curve.mjs";
 // Player development: a pixel progression board (OVR → POT tracks, direction, age curve and the
 // individual plan for every player) and the per-player development card (Dev.player). Styles live
 // in people.css. Presentation exposes direction only, never a numeric development delta.
@@ -13,7 +14,7 @@ const PAGE = 8;
 
 // Age at which each position stops improving in the offseason (mirrors development.mjs); players
 // hold their level for three seasons after it and then decline with age.
-const PEAK = { QB: 29, RB: 25, WR: 27, TE: 28, OL: 29, DL: 28, LB: 27, CB: 26, S: 28, K: 32, P: 32 };
+const PEAK = PEAK_AGES; // BUG-011: shared table (age-curve.mjs)
 const KEY_ATTRS = {
   QB: ["throwPower", "throwAccuracyShort", "throwAccuracyMid", "throwAccuracyDeep", "awareness"],
   RB: ["speed", "carrying", "breakTackle", "agility", "acceleration"],

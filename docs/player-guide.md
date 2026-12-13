@@ -35,6 +35,7 @@ Everything you need to run a club, one short chapter at a time. Each chapter end
 **Pro tips**
 
 - Inbox decisions show when they are due: answer within two rounds or option A is chosen for you. Urgent ones stop calendar simulation until you answer.
+- Everything is Urgent (blocks you or costs you soon), Important (significant, not blocking) or General. The bell and the Inbox chip count Urgent and Important items, and the inbox lists them first under Needs attention now. Reminders appear on the screen they concern: expiring deals on Contracts, offers on Market, an injured starter on Matchday. Settings → News & workflow has Quiet mode, contextual reminders and inbox categories; urgent items are never muted.
 - The header shows the date and week; the club overview always shows the next opponent.
 
 **Where to find it:** Schedule & calendar → Calendar · Club overview
@@ -50,10 +51,13 @@ Everything you need to run a club, one short chapter at a time. Each chapter end
 - **Morale.** Morale nudges every snap: a player at 95 morale plays slightly above his rating, one at 55 slightly below.
 - **Scheme fit.** When your roster suits your scheme, your players get up to +1.5 OVR on game day; a poor fit costs up to 1.5. See Tactics → Scheme fit.
 - **Weather.** Weather comes from the home stadium's climate and the month. Rain makes passes harder to catch, wind pushes throws off line, snow plays like rain, and domes shut it all out.
-- **Kicks.** Field-goal odds fall with distance and rise with the kicker's accuracy and leg strength.
+- **Opponents adapt.** Coordinators read your tendencies from the sideline. Run the same play type again and again and, after about eight snaps, they start calling its counter (two-high shells on deep shots, eight-man boxes on inside runs, press man on the quick game). Vary your calls and the read fades.
 
 **Pro tips**
 
+- Opponents keep film of your games for a few weeks, division rivals a little longer. Tactics → Opponent analysis shows what they expect from you and how predictable your play-calling has been.
+- The match log and the halftime and postgame reports say how the other side adapted, so you can change course.
+- Field-goal odds fall with distance and rise with the kicker's accuracy and leg strength.
 - Crowd noise and momentum readings on the overview are scouting advice: results come from players, fitness, morale, the plan and the weather.
 - A confident pregame quote can fire the opponent up: they play 1 OVR better that week.
 - Quick sim and live coaching use the same play engine, so a quick sim is a fair result.

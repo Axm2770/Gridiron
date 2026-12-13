@@ -9,6 +9,9 @@ const TIMES = {
   Night: { top: "#050a16", horizon: "#1a2440", ground: "#0b0d12", sun: "#cfe0ff", sunI: 0.5, hemi: 0.45, exposure: 1.25, glow: 1.0, fog: "#141b2b" },
 };
 const RAIN = { top: "#59687a", horizon: "#9aa8b4", fog: "#7b8995" };
+// Ribbon and endzone textures use the game's display face (BUG-024): Pixelify (bundled) in the pixel
+// theme, Barlow in the classic one. Barlow is a web font, so offline it falls back to Arial.
+const stadiumFace = () => (globalThis.document?.body?.classList.contains("gd-pixel") ? "'Pixelify Sans', 'DM Sans', sans-serif" : "'Barlow Condensed', Arial");
 
 export function timeOfDay(m) {
   if (!m) return "Afternoon";
@@ -212,7 +215,7 @@ function paintRibbon(s, m) {
   ctx.fillStyle = "#06080b";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const words = [clubs[m.a][2].toUpperCase(), "GRIDIRON DIRECTOR", clubs[m.b][2].toUpperCase(), `${clubs[m.a][1].toUpperCase()} · WEEK ${state.week + 1}`];
-  ctx.font = "bold 42px 'Barlow Condensed', Arial";
+  ctx.font = `bold 42px ${stadiumFace()}`;
   ctx.textBaseline = "middle";
   let x = 20;
   for (let i = 0; x < canvas.width; i++) {
@@ -242,7 +245,7 @@ function paintBoards(s, m, banner = null) {
       ctx.fillStyle = pro.teamColors[banner.team ?? m.a];
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = "#fff";
-      ctx.font = "900 150px 'Barlow Condensed', Arial";
+      ctx.font = `900 150px ${stadiumFace()}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(banner.text, w / 2, h / 2);
@@ -254,9 +257,9 @@ function paintBoards(s, m, banner = null) {
         ctx.fillStyle = "#fff";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.font = "800 64px 'Barlow Condensed', Arial";
+        ctx.font = `800 64px ${stadiumFace()}`;
         ctx.fillText(clubs[team][0], x, 106);
-        ctx.font = "900 190px 'Barlow Condensed', Arial";
+        ctx.font = `900 190px ${stadiumFace()}`;
         ctx.fillText(String(m.score[i]), x, 270);
         if (m.poss === i) {
           ctx.fillStyle = "#ffd34d";
@@ -266,13 +269,13 @@ function paintBoards(s, m, banner = null) {
         }
       }
       ctx.fillStyle = "#9fb3c8";
-      ctx.font = "700 46px 'Barlow Condensed', Arial";
+      ctx.font = `700 46px ${stadiumFace()}`;
       ctx.textAlign = "center";
       const q = m.quarter > 4 ? "OT" : `Q${m.quarter}`,
         clock = `${Math.floor(m.clock / 60)}:${String(m.clock % 60).padStart(2, "0")}`;
       ctx.fillText(`${q}  ${clock}`, w / 2, 200);
       ctx.fillStyle = "#fff";
-      ctx.font = "800 40px 'Barlow Condensed', Arial";
+      ctx.font = `800 40px ${stadiumFace()}`;
       ctx.fillText(`${["", "1ST", "2ND", "3RD", "4TH"][m.down] || ""} & ${m.toGo}`, w / 2, 260);
     }
     texture.needsUpdate = true;

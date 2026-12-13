@@ -1,5 +1,6 @@
 // Original career reputation model. Scores and audience estimates are simulated, not real social metrics.
 import { playerAwards } from "./player-catalog.mjs";
+import { phaseKey } from "./state.mjs";
 const clamp = (n, a = 1, b = 99) => Math.max(a, Math.min(b, n));
 export function reputationView(s, p) {
   const honors = playerAwards(s, p),
@@ -42,7 +43,8 @@ export function reputationView(s, p) {
   };
 }
 export function syncReputation(s) {
-  const key = `${s.year}:${s.phase}:${s.week}`;
+  // BUG-005: phaseKey moves per playoff round and offseason week (s.week is frozen there).
+  const key = phaseKey(s);
   const all = [
     ...s.roster,
     ...s.agents,

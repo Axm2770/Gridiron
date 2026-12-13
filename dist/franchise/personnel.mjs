@@ -1,4 +1,5 @@
 import { applyPickOwnership } from "./market.mjs";
+import { draftOrder } from "./draft-order.mjs";
 import { recordDraftDevelopment } from "./career-systems.mjs";
 import { assertCanAdvance } from "./compliance.mjs";
 import {
@@ -13,8 +14,13 @@ import {
   basicContract,
   financeYear,
   playerSnap,
+  seasonWeek,
+  acceleratedDead,
+  toPracticeSquad,
+  fromPracticeSquad,
 } from "./state.mjs";
 import { cut } from "./contracts.mjs";
+import { rosterLimit } from "./blockers.mjs";
 import { holdCombine } from "./ceremonies.mjs";
 import { random, clamp } from "../engine/random.mjs";
 export function movePlayer(s, id, destination) {
@@ -35,23 +41,25 @@ export function movePlayer(s, id, destination) {
       guaranteed = c?.guarantees?.[financeYear(s) - c.start] || 0;
     if (guaranteed > 0.4 * MILLION)
       throw Error(`${p.name} has $${(guaranteed / MILLION).toFixed(1)}M of guaranteed salary this year, so he can't be moved to the practice squad. Release or trade him instead.`);
-    p.status = "practice";
-    p.salary = 0.4;
-    f.contracts[id].base[financeYear(s) - f.contracts[id].start] =
-      0.4 * MILLION;
+    // BUG-004/BUG-010: the shared move books the wage and remembers the base salary it replaces.
+    toPracticeSquad(s, p);
     p.protected = false;
   } else if (destination === "active") {
-    if (active(s).filter((p) => p.status === "active").length >= 53)
-      throw Error("The active roster is full (53/53). Waive a player or move one to the practice squad first.");
-    if (p.status === "ir" && (p.irReturnWeek ?? 0) > s.week)
+    // BUG-010: the compliance limit (90 in the offseason), not a hard-coded 53.
+    const limit = rosterLimit(s);
+    if (active(s).filter((p) => p.status === "active").length >= limit)
+      throw Error(`The active roster is full (${limit}/${limit}). Waive a player or move one to the practice squad first.`);
+    // BUG-003: seasonWeek advances through the playoffs, so an IR stint can end there too.
+    if (p.status === "ir" && (p.irReturnWeek ?? 0) > seasonWeek(s))
       throw Error(`${p.name} has not served the minimum IR absence; he can return in week ${p.irReturnWeek + 1}.`);
-    p.status = "active";
+    // BUG-004/BUG-010: restore the base salary the practice-squad wage replaced this league year.
+    fromPracticeSquad(s, p, "active");
     p.elevations = 0;
   } else if (destination === "ir") {
     if (!p.injury) throw Error(`${p.name} is healthy. Only injured players can go on injured reserve.`);
     p.status = "ir";
     p.starter = false;
-    p.irReturnWeek = s.week + f.rules.irWeeks;
+    p.irReturnWeek = seasonWeek(s) + f.rules.irWeeks;
   } else if (destination === "elevated") {
     if (p.status !== "practice") throw Error("Select a practice-squad player.");
     if ((p.elevations || 0) >= 3)
@@ -135,28 +143,8 @@ export function prepare(s, intensity) {
     throw Error("Intensity must be 0–100.");
   s.franchise.preparation.intensity = n;
 }
-// NFL order: non-playoff clubs by record, then playoff clubs by the round they went out in;
-// the champion picks last and the runner-up 31st. Ties: worse record, then point differential.
-// (Sorting every club by record alone let a 13–4 champion pick ahead of 11–6 wild cards.)
-export function draftOrder(s) {
-  const exit = new Map(),
-    rounds = s.phase === "offseason" ? s.playoffs?.rounds || [] : [];
-  rounds.forEach((games, r) => {
-    for (const g of games) {
-      if (!g.score) continue;
-      const won = g.score[0] > g.score[1];
-      exit.set(won ? g.b : g.a, r + 1);
-      if (games.length === 1 && r === rounds.length - 1) exit.set(won ? g.a : g.b, r + 2);
-    }
-  });
-  return Array.from({ length: 32 }, (_, i) => i).sort(
-    (a, b) =>
-      (exit.get(a) || 0) - (exit.get(b) || 0) ||
-      s.teams[a].w - s.teams[b].w ||
-      s.teams[a].pf - s.teams[a].pa - (s.teams[b].pf - s.teams[b].pa) ||
-      a - b,
-  );
-}
+// draftOrder lives in draft-order.mjs so the market can price picks with it (BUG-012).
+export { draftOrder };
 export function beginDraft(s) {
   assertCanAdvance(s);
   requireRole(s, "scout");
@@ -246,11 +234,7 @@ export function ensureDraftRoom(s, team = s.team) {
   let contract = s.franchise.contracts[candidate.id],
     amount = 0;
   if (contract && !contract.ended) {
-    for (let y = financeYear(s); y < contract.start + contract.prorate; y++)
-      amount += Math.round(contract.bonus / contract.prorate);
-    amount += contract.guarantees
-      .slice(Math.max(0, financeYear(s) - contract.start))
-      .reduce((a, b) => a + b, 0);
+    amount = acceleratedDead(contract, financeYear(s)); // BUG-007
     contract.ended = true;
     s.franchise.dead.push({
       team,
@@ -308,10 +292,12 @@ export function draftPick(s, id) {
     throw Error("Your team is not on the clock.");
   let p = s.prospects.find((p) => p.id === id);
   if (!p) throw Error("Prospect already selected.");
+  // BUG-014: the overall number of this pick, read before the CPU picks advance the cursor.
+  const overall = d.cursor + 1;
   draftOne(s, d.picks[d.cursor], p);
   d.cursor++;
   advanceCpuDraft(s);
-  log(s, "Draft selection", `${p.name} joins the franchise.`, "club", { kind: "transaction", type: "draft", incoming: [{ ...playerSnap(p), college: p.college || "" }], terms: [{ label: "Pick", value: `#${d.cursor}` }] });
+  log(s, "Draft selection", `${p.name} joins the franchise.`, "club", { kind: "transaction", type: "draft", incoming: [{ ...playerSnap(p), college: p.college || "" }], terms: [{ label: "Pick", value: `#${overall}` }] });
 }
 export function tradeDown(s) {
   requireRole(s, "scout");
@@ -373,7 +359,7 @@ export function trimRoster(s) {
   if (!plan.practice.length && !plan.release.length) return;
   for (let p of plan.practice) {
     p.starter = false;
-    p.status = "practice";
+    toPracticeSquad(s, p); // BUG-010: the wage applies to automatic trims too
   }
   for (let p of plan.release) {
     p.starter = false;
