@@ -84,10 +84,10 @@ There are two workers, `settleRound` (every fixture in a round) and `MD.run` (li
 
 ## Fragile seams
 
-- **Week-keyed state.** Anything keyed or timed by `s.week` freezes from the wild card round to the next season. The fixed cases are BUG-001 to BUG-003; BUG-005 lists the rest.
-- **In-place settlement.** `settleRound` and `finishRound` mutate the global state. Only the calendar path rolls back on a throw (BUG-006).
-- **Duplicated rules.** Dead money (BUG-007), trade value and windows (BUG-009), practice-squad wages (BUG-010) and peak ages (BUG-011) each have more than one implementation, and they disagree.
-- **Late UI installation.** `installCalendarUI` and the career manager install asynchronously, after data fetches. Until then the legacy `F.holiday` and `F.stopHoliday` are live (BUG-017), and `Career.load` can interleave with a sim (BUG-013).
+- **Week-keyed state.** Anything keyed or timed by `s.week` freezes from the wild card round to the next season. BUG-001 to BUG-003 and BUG-005 moved every such clock to `periodKey`/`seasonWeek`/`phaseKey`/`promiseClock` (state.mjs).
+- **In-place settlement.** `settleRound` and `finishRound` mutate the global state. Every UI path now settles through `matchday-sim.commitRound`, which works on a clone and swaps it in only on success (BUG-006).
+- **Duplicated rules.** Dead money (BUG-007), trade value and windows (BUG-009), practice-squad wages (BUG-010) and peak ages (BUG-011) each had more than one implementation. Fixed: `state.acceleratedDead`/`tradeCapMove` (BUG-007/008), `state.toPracticeSquad`/`fromPracticeSquad` (BUG-010), the quick-trade adapter (BUG-009), `age-curve.mjs` (BUG-011).
+- **Late UI installation.** `installCalendarUI` and the career manager install asynchronously, after data fetches. Until then the legacy `F.holiday` refuses with "still loading" (BUG-017); `Career.load` holds the busy flag and is single-flight (BUG-013).
 - **Wrapped globals.** Several modules wrap the same classic globals in sequence (`commitMatch`, `advance`, `startCareer`, `beginLive`). Change install order carefully. A wrapper that throws before calling `previous` silently disables the rest.
 
 ## Notifications

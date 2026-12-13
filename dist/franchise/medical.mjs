@@ -300,6 +300,7 @@ export function processMedicalWeek(s, roundKey) {
         c.status = "cleared";
         c.returned = { year: s.year, week: s.week };
         c.reinjuryUntil = seasonWeek(s) + 4;
+        c.reinjuryYear = s.year; // BUG-005: the window ends with the season
         applyLongTerm(p, c.outlook?.longTerm, s.year);
         m.history.unshift({ ...c });
         m.history = m.history.slice(0, 60);
@@ -328,10 +329,11 @@ export function processMedicalWeek(s, roundKey) {
       } else if (c.weeksPlayed >= c.trueWeeks) {
         c.status = "cleared";
         c.reinjuryUntil = seasonWeek(s) + 3;
+        c.reinjuryYear = s.year;
         m.history.unshift({ ...c });
         events.push({ kind: "healed", playerId: p.id });
       }
-    } else if (c.status === "cleared" && (c.reinjuryUntil ?? -1) > seasonWeek(s) && p.injury === 0) {
+    } else if (c.status === "cleared" && (c.reinjuryYear ?? c.returned?.year ?? s.year) === s.year && (c.reinjuryUntil ?? -1) > seasonWeek(s) && p.injury === 0) {
       const risk = INJURIES[c.type].reinjury * (TREATMENTS[c.treatment]?.risk ?? 1) * (1 - d.prevention) * 0.25;
       if (rng() < risk) {
         p.injury = Math.max(2, Math.round(c.trueWeeks * 0.8));

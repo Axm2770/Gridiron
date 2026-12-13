@@ -69,7 +69,7 @@ const nice = (s) =>
   String(s)
     .replace(/([A-Z])/g, " $1")
     .replace(/^./, (c) => c.toUpperCase());
-export async function installCareerManager({ views, isBusy, initialize }) {
+export async function installCareerManager({ views, isBusy, setBusy = () => {}, initialize }) {
   const store = window.careerStore,
     rawStart = startCareer;
   let currentId = window.__gridironCareerId || null,
@@ -814,6 +814,12 @@ export async function installCareerManager({ views, isBusy, initialize }) {
     },
     async load(id) {
       if (!safe()) return;
+      // BUG-013: hold the game's busy flag from the first await, so a holiday or a match commit
+      // (Ctrl+K, calendar) cannot start while the flush and read are in flight, and put the
+      // previous career back if anything fails after the swap.
+      setBusy(true);
+      const previous = { state, currentId, currentMeta, lastPayload, league, dirty, status };
+      let swapped = false;
       try {
         await flush();
         if (id === currentId) {
@@ -834,6 +840,7 @@ export async function installCareerManager({ views, isBusy, initialize }) {
         await store.setActive(id);
         disposeAvatar();
         window.finishMatchPlayback?.();
+        swapped = true;
         state = candidate;
         currentId = id;
         lastPayload = record.payload;
@@ -848,8 +855,23 @@ export async function installCareerManager({ views, isBusy, initialize }) {
         render();
         toast("Loaded " + currentMeta.name);
       } catch (e) {
+        if (swapped) {
+          ({ state, currentId, currentMeta, lastPayload, league, dirty, status } = previous);
+          if (currentId) store.setActive(currentId).catch(() => {});
+          try {
+            initialize();
+            render();
+          } catch {}
+        }
         switching = false;
         toast("Could not load career: " + e.message);
+      } finally {
+        setBusy(false);
+        // Re-render so controls disabled while busy come back.
+        if (currentId)
+          try {
+            render();
+          } catch {}
       }
     },
     async rename(id) {
@@ -1028,7 +1050,8 @@ export async function installCareerManager({ views, isBusy, initialize }) {
     },
   };
   // Double-clicks on the library's confirm buttons must not create, branch or import a career twice.
-  for (const action of ["begin", "confirmBranch", "confirmImport", "confirmRename", "confirmDelete"])
+  // BUG-013: Load too, so a double-click cannot interleave two loads.
+  for (const action of ["begin", "confirmBranch", "confirmImport", "confirmRename", "confirmDelete", "load"])
     Career[action] = singleFlight(Career[action]);
   views["Careers & saves"] = () =>
     `<section class="gd-actionbar"><div class="f-actions"><button onclick="Career.open()">Open career library</button><button class="secondary" onclick="Career.save()">Save this career</button><button class="secondary" onclick="Career.export()">Export backup</button></div></section>`;

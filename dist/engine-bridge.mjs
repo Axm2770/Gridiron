@@ -1,7 +1,8 @@
 import { engineWeather } from "./franchise/weather.mjs";
+import { periodKey } from "./franchise/state.mjs";
 import { sortForLineup } from "./franchise/lineup.mjs";
 import { simulateExecution, buildActors } from "./engine/execution.mjs";
-import { applyExecution } from "./engine/rules.mjs";
+import { applyExecution, runShare } from "./engine/rules.mjs";
 import { commentaryFor, CommentaryDirector } from "./engine/commentary.mjs";
 import { BroadcastVoice } from "./engine/voice.mjs";
 import { random } from "./engine/random.mjs";
@@ -29,6 +30,13 @@ const grouped = (players, team) => {
   }
   return groups;
 };
+// BUG-005: a bulletin-board quote lasts one period (week, playoff round or offseason week); older
+// saves without `period` keep the year/week match.
+function bulletinBoardActive(s) {
+  const b = s.franchise?.bulletinBoard;
+  if (!b) return false;
+  return b.period ? b.period === periodKey(s) : b.year === s.year && b.week === s.week;
+}
 function opponentPlayers(id) {
   if (state.franchise?.clubs?.[id]?.players?.length)
     return state.franchise.clubs[id].players
@@ -38,10 +46,7 @@ function opponentPlayers(id) {
         ovr: Math.min(
           99,
           p.ovr +
-            (state.franchise.bulletinBoard?.year === state.year &&
-            state.franchise.bulletinBoard?.week === state.week
-              ? 1
-              : 0),
+            (bulletinBoardActive(state) ? 1 : 0),
         ),
       }));
   return Array.from({ length: 32 }, (_, i) => ({
@@ -154,6 +159,7 @@ resolveSnap = function () {
     personnel: m.personnel || "11",
     shell: look.shell,
     weather: engineWeather(m.weather),
+    runShare: runShare(m.stats?.[m.poss]), // BUG-023: same input as the fast worker
     offensePlayers: grouped(own ? ours : theirs, team),
     defensePlayers: grouped(
       own ? theirs : ours,

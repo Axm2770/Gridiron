@@ -16,6 +16,9 @@ import {
   requireRole,
   financeYear,
   bonusCharge,
+  remainingProration,
+  currentProration,
+  remainingGuarantees,
   validateContract,
   playerSnap,
   capMillions,
@@ -98,19 +101,10 @@ export function cut(s, id, postJune = false) {
     currentBonus = 0;
   if (c && !c.ended) {
     const roomBefore = capLedger(s).room;
-    for (let b of [
-      { amount: c.bonus, year: c.start, term: c.prorate },
-      ...(c.restructureBonuses || []),
-    ]) {
-      for (let y = Math.max(financeYear(s), b.year); y < b.year + b.term; y++) {
-        let per = bonusCharge(b.amount, b.term, y - b.year);
-        remaining += per;
-        if (y === financeYear(s)) currentBonus += per;
-      }
-    }
-    let guarantee = c.guarantees
-        .slice(Math.max(0, financeYear(s) - c.start))
-        .reduce((a, b) => a + b, 0),
+    // BUG-007: the shared dead-money rule (state.mjs acceleratedDead and its parts).
+    remaining = remainingProration(c, financeYear(s));
+    currentBonus = currentProration(c, financeYear(s));
+    let guarantee = remainingGuarantees(c, financeYear(s)),
       current = postJune ? currentBonus + guarantee : remaining + guarantee,
       future = postJune ? remaining - currentBonus : 0;
     s.franchise.dead.push({

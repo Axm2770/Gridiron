@@ -21,6 +21,9 @@ import {
   allowed,
   capWorse,
   periodKey,
+  acceleratedDead,
+  toPracticeSquad,
+  fromPracticeSquad,
 } from "./state.mjs";
 import { hireStaff } from "./staff.mjs";
 import { assertCanAdvance } from "./compliance.mjs";
@@ -88,7 +91,7 @@ export function frontOfficeUpkeep(s) {
     if (activeN() <= limit) break;
     if (!spare(p) || p.starter) continue;
     if (practiceN() < Math.min(16, f.rules.practice || 16) && !p.injury) {
-      p.status = "practice";
+      toPracticeSquad(s, p); // BUG-010
       moves.push(`moved ${p.name} (${p.pos}) to the practice squad`);
     } else if (!capWorse(capLedger(s).room + releaseSavings(s, f.contracts[p.id]), capLedger(s).room)) release(p);
   }
@@ -99,13 +102,13 @@ export function frontOfficeUpkeep(s) {
         const out = s.roster.filter((p) => p.status === "active" && !p.starter && p.pos !== pos && spare(p)).sort((a, b) => a.ovr - b.ovr)[0];
         if (!out) break;
         if (practiceN() < Math.min(16, f.rules.practice || 16) && !out.injury) {
-          out.status = "practice";
+          toPracticeSquad(s, out); // BUG-010
           moves.push(`moved ${out.name} (${out.pos}) to the practice squad`);
         } else release(out);
       }
       const practice = s.roster.filter((p) => p.pos === pos && p.status === "practice" && !p.injury && !p.holdout).sort((a, b) => b.ovr - a.ovr)[0];
       if (practice) {
-        practice.status = "active";
+        fromPracticeSquad(s, practice); // BUG-010
         moves.push(`promoted ${practice.name} (${pos}) from the practice squad`);
         continue;
       }
@@ -169,7 +172,7 @@ export function cpuRosterUpkeep(s) {
           .filter((p) => p.pos === pos && p.status === "practice" && !p.injury)
           .sort((a, b) => b.ovr - a.ovr)[0];
         if (practice) {
-          practice.status = "active";
+          fromPracticeSquad(s, practice); // BUG-010
           continue;
         }
         let p = s.agents
@@ -211,13 +214,13 @@ export function cpuRosterUpkeep(s) {
       if (!p.injury) n[p.pos]--;
       active = active.filter((q) => q !== p);
       if (club.players.filter((q) => q.status === "practice").length < Math.min(16, f.rules.practice || 16)) {
-        p.status = "practice";
+        toPracticeSquad(s, p, year); // BUG-010
         continue;
       }
       const c = f.contracts[p.id];
       if (c && !c.ended) {
         c.ended = true;
-        const amount = Math.max(0, c.start + c.prorate - year) * Math.round(c.bonus / c.prorate);
+        const amount = acceleratedDead(c, year); // BUG-007: the same rule as cut()
         if (amount) f.dead.push({ team, year, amount, reason: "CPU roster move", playerId: p.id });
       }
       club.players = club.players.filter((q) => q.id !== p.id);
@@ -242,9 +245,8 @@ export function marketDay(s, {calendarManaged=false, compliance=true}={}) {
         let c = f.contracts[p.id];
         if (c && !c.ended && c.start + c.years <= financeYear(s)) {
           c.ended = true;
-          let amount =
-            Math.max(0, c.start + c.prorate - financeYear(s)) *
-            Math.round(c.bonus / c.prorate);
+          // BUG-007: void-year and restructure charges still to come accelerate on expiry.
+          let amount = acceleratedDead(c, financeYear(s));
           if (amount)
             f.dead.push({
               team,
@@ -335,9 +337,7 @@ export function marketDay(s, {calendarManaged=false, compliance=true}={}) {
             f.dead.push({
               team: winning.team,
               year: financeYear(s),
-              amount:
-                Math.max(0, old.start + old.prorate - financeYear(s)) *
-                Math.round(old.bonus / old.prorate),
+              amount: acceleratedDead(old, financeYear(s)), // BUG-007
               reason: "CPU release",
               playerId: released.id,
             });
@@ -642,9 +642,8 @@ export function weekly(s) {
       if (team) {
         let old = f.contracts[p.id];
         old.ended = true;
-        let amount =
-          Math.max(0, old.start + old.prorate - financeYear(s)) *
-          Math.round(old.bonus / old.prorate);
+        // BUG-007: he leaves under a new contract, so only bonus charges accelerate.
+        let amount = acceleratedDead(old, financeYear(s), { guarantees: false });
         f.dead.push({
           team: s.team,
           year: financeYear(s),

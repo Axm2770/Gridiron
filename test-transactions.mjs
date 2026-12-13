@@ -90,6 +90,22 @@ moves = recordTransactions(s);
 assert.equal(moves.find((m) => m.playerId === veteran.id)?.type, "expired");
 assert.match(describeTransaction(moves.find((m) => m.playerId === veteran.id), name), /contract with the .* expired/);
 
+// BUG-021: the real case. Expiry runs at the new league year (financeYear = s.year + 1), for deals
+// whose last season was the one just played.
+{
+  const t = fresh();
+  recordTransactions(t);
+  t.phase = "offseason";
+  t.franchise.calendar.leagueYear = t.year + 1;
+  const p = t.roster.find((q) => q.status === "active" && t.franchise.contracts[q.id]);
+  const c = t.franchise.contracts[p.id];
+  c.start = t.year + 1 - c.years;
+  c.ended = true;
+  t.roster = t.roster.filter((q) => q.id !== p.id);
+  t.agents.push(p);
+  assert.equal(recordTransactions(t).find((m) => m.playerId === p.id)?.type, "expired", "a deal ending this league year expired");
+}
+
 // Moves settled with a round carry the week that was played.
 const late = s.roster.filter((p) => p.status === "active").sort((a, b) => a.ovr - b.ovr)[0];
 C.cut(s, late.id);

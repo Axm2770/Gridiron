@@ -136,6 +136,7 @@ export function installCareerScenes({
       )
       .join("") ||
     '<div class="panel pad"><h3>No matching legends</h3><p>Try another name or filter. Career candidates appear after retirement and are inducted after five seasons.</p></div>';
+  let lastChoiceAt = 0;
   window.CI = {
     open(type = "player", id) {
       if (isBusy()) return;
@@ -247,6 +248,11 @@ export function installCareerScenes({
     },
     choose(index) {
       if (isBusy()) return;
+      // BUG-015: a mouse double-click would answer this step and then the next one, whose
+      // buttons are re-rendered under the pointer. Ignore a second choice within 300 ms.
+      const now = Date.now();
+      if (now - lastChoiceAt < 300) return;
+      lastChoiceAt = now;
       try {
         let result;
         const pending = state.franchise.cinema.active,

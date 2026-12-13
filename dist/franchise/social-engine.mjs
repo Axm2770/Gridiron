@@ -2,6 +2,7 @@
 // sentiment model (fan score, drama, chemistry) that feeds back into morale and fan approval.
 // Original career fiction. All accounts are generated characters, never real people.
 import { random } from "../engine/random.mjs";
+import { phaseKey } from "./state.mjs";
 import { hash, fanReaction } from "./career-systems.mjs";
 import { applyMood, ensureOffice } from "./newsroom.mjs";
 import { emitGameEvent, eventSeed, ensureEventLog } from "./event-bus.mjs";
@@ -782,7 +783,8 @@ export function processSocialRound(s, events = []) {
     won = results.some((e) => e.margin > 0);
   const resilience = s.franchise.depth?.tree?.unlocked?.includes("culture-builder") ? 0.5 : 1;
   p.chemistry = Math.round(clamp(p.chemistry + (won ? 1.5 : results.length ? -1 : 0) - (Math.max(0, p.drama - 60) / 8) * resilience + mood * 2, 10, 99) * 10) / 10;
-  const key = `social:${s.year}:${s.phase}:${s.week}`;
+  // BUG-005: one social period per playoff round / offseason week, not one for the whole postseason.
+  const key = `social:${phaseKey(s)}`;
   engine.history.unshift({ key, year: s.year, week: s.week, mood: Math.round(mood * 100) / 100, ...p });
   engine.history = engine.history.slice(0, 40);
   applyConsequences(s, engine, created, mood, before, key);

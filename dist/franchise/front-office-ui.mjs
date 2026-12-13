@@ -349,7 +349,7 @@ ${notes.length ? `<label class="fo-label">Their tendencies vs your plan</label><
       `<li class="${p.done ? "done" : p.dueNow ? "due" : ""}"><span><b>${esc(p.name)}</b><small>${esc(p.type)} · promised week ${(p.week ?? 0) + 1}</small></span>${
         p.done
           ? (/review|kept/i.test(p.outcome || "") ? SV.chip(p.outcome || "Closed", "good", "check") : SV.chip(p.outcome || "Closed", "bad", "cross"))
-          : `${p.dueNow ? SV.chip("Review now", "warn", "alert") : SV.chip(`Due wk ${p.due + 1}`, p.due - (state.week ?? 0) <= 1 ? "warn" : "pending", "clock")}<button class="secondary small" onclick="CI.open('player',${arg(p.playerId)})">Meet</button>`
+          : `${p.dueNow ? SV.chip("Review now", "warn", "alert") : SV.chip(`Due wk ${p.due + 1}`, S.promiseClock(state, p).over >= -1 ? "warn" : "pending", "clock")}<button class="secondary small" onclick="CI.open('player',${arg(p.playerId)})">Meet</button>`
       }</li>`;
     const shownPromises = [...open.slice(0, 4), ...closed].slice(0, 5);
     const promiseCard = `<section class="pp-panel lr-promises"><div class="pp-panel-head"><h3>Promises</h3><small>${open.length} open</small></div>${

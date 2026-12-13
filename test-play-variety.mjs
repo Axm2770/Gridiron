@@ -17,8 +17,13 @@ for (const call of ["Inside run", "Outside run", "Quick pass", "Short pass", "De
   const results = outcomes(call);
   const gains = results.filter((r) => !["incomplete", "interception"].includes(r.kind)).map((r) => r.yards);
   assert.ok(new Set(gains).size >= 5, `${call}: only ${new Set(gains).size} distinct gains across 80 snaps`);
-  const mode = Math.max(...Object.values(Object.groupBy(results, (r) => `${r.kind}:${r.yards}`)).map((g) => g.length));
+  // BUG-023: an incompletion is the most common single outcome of a deep shot (about half of
+  // them fall incomplete, as in the NFL), so it is bounded separately; no gain may repeat.
+  const played = results.filter((r) => r.kind !== "incomplete");
+  const mode = Math.max(...Object.values(Object.groupBy(played, (r) => `${r.kind}:${r.yards}`)).map((g) => g.length));
   assert.ok(mode / results.length < 0.6, `${call}: one outcome in ${Math.round((mode / results.length) * 100)}% of snaps`);
+  const incomplete = results.length - played.length;
+  assert.ok(incomplete / results.length < 0.7, `${call}: ${Math.round((incomplete / results.length) * 100)}% incomplete`);
 }
 
 // Outside runs used to lose two yards almost every time.

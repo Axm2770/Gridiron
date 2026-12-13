@@ -169,7 +169,11 @@ for (const x of [deep.on, inside.on, quick.on]) assert(x.fired <= AI.DEF_CAP * x
   for (const call of ["Quick pass", "Inside run", "Deep pass"]) {
     const b = series(strong, { call, opponents: weak, n: 48 }),
       base = series(strong, { call, opponents: weak, n: 48, adaptive: false });
-    assert(b.winRate > 0.5, `strong club, ${call} every snap vs the weakest clubs: ${b.winRate} win rate`);
+    // BUG-023: deep shots on every snap are no longer a winning plan by themselves (the strongest
+    // club wins ~40% of those games against coordinators that never adapt), so for them the bound
+    // is on what adaptation costs, not on the win rate.
+    if (call === "Deep pass") assert(b.winRate >= base.winRate - 0.15, `strong club, deep pass every snap: win rate ${f2(base.winRate)} → ${f2(b.winRate)}`);
+    else assert(b.winRate > 0.5, `strong club, ${call} every snap vs the weakest clubs: ${b.winRate} win rate`);
     assert(b.points >= base.points * 0.75, `${call}: ${f1(base.points)} → ${f1(b.points)} points is a bounded loss`);
     lines.push(`strongest club, ${call.toLowerCase()} every snap vs the 8 weakest: win rate ${f2(base.winRate)} → ${f2(b.winRate)}, ${f1(base.points)} → ${f1(b.points)} pts`);
   }

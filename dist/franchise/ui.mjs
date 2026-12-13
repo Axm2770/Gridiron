@@ -30,7 +30,7 @@ import { installNavigationUI } from "./navigation-ui.mjs";
 import { installDevelopmentUI } from "./development-ui.mjs";
 import { installCareerScenes } from "./career-scenes.mjs";
 import { configureRatings, ensureCareerRatings } from "./ratings.mjs";
-import { installMatchdaySim, roundJob } from "./matchday-sim.mjs";
+import { installMatchdaySim, roundJob, commitRound } from "./matchday-sim.mjs";
 import * as S from "./state.mjs";
 import * as C from "./contracts.mjs";
 import * as P from "./personnel.mjs";
@@ -56,6 +56,10 @@ const previous = {
 let section = "Overview",
   busy = false,
   stopHoliday = false,
+  // BUG-017: true until installCalendarUI replaces F.holiday (or the presentation fails to load
+  // and this legacy loop stays the only one). A legacy holiday started in that window kept
+  // running after the install, because the calendar's Stop sets a different flag.
+  calendarPending = true,
   importCandidate = null;
 const sections = [
   "Overview",
@@ -1029,23 +1033,6 @@ function workerGames(jobs) {
     worker.postMessage({ id: Date.now(), jobs });
   });
 }
-function addStats(results) {
-  for (const result of results)
-    for (const d of result.decisions || []) recordDecision(state, d);
-  for (let result of results)
-    for (let record of result.stats || []) {
-      let p = S.roster(state, record.team).find((p) => p.id === record.id);
-      if (!p) continue;
-      // Players added mid-career (draft picks in older saves) may have no stats record yet.
-      let stats = ((p.stats ??= {})[state.year] ??= {});
-      for (let [key, value] of Object.entries(record))
-        if (!["team", "id"].includes(key))
-          stats[key] = (stats[key] || 0) + value;
-    }
-}
-// BUG-006: everything after the worker await mutates the global state in place (stats, morale,
-// live=null, finishRound). The calendar holiday restores a clone on failure; commitMatch and the
-// legacy F.holiday below do not, so a throw inside finishRound leaves a half-settled round.
 async function settleRound({ live = null } = {}) {
   assertCanAdvance(state, { game: !!game() });
   let games =
@@ -1074,33 +1061,25 @@ async function settleRound({ live = null } = {}) {
   }
   let simulated = jobs.length ? await workerGames(jobs) : [];
   results.push(...simulated);
-  addStats(simulated);
-  let ours = results.find((r) => r.a === state.team || r.b === state.team);
-  if (ours) {
-    let k = ours.a === state.team ? 0 : 1,
-      won = ours.score[k] > ours.score[1 - k];
-    state.morale = Math.max(35, Math.min(99, state.morale + (won ? 4 : -5)));
-    state.lastMatch = ours.match || live;
-    S.log(
-      state,
-      won ? "A win for the franchise" : "A difficult result",
-      `${clubs[state.team][2]} ${ours.score[k]}–${ours.score[1 - k]}.`,
-      "club",
-      { kind: "score", team: state.team, opp: k ? ours.a : ours.b, us: ours.score[k], them: ours.score[1 - k], home: k === 0, label: `Week ${state.week + 1}` },
-    );
-  }
-  state.live = null;
-  L.finishRound(state, results);
-  state.franchise.calendar.stage =
-    state.phase === "offseason" ? "League meeting" : "Weekly preparation";
+  // BUG-006: the round is applied to a clone (matchday-sim commitRound) and swapped in only when
+  // every step succeeded, so a throw leaves the save as it was before the click. commitMatch, the
+  // legacy holiday and the calendar all settle through here.
+  let settled = commitRound(state, results, simulated, { live });
+  state = settled.state;
   save();
-  return ours;
+  return settled.ours;
 }
+// BUG-016: the classic scripts (stadium.js instant replay) ask whether a simulation is running.
+window.gridironBusy = () => busy;
 F.stopHoliday = () => {
   stopHoliday = true;
   toast("Will stop after the current round.");
 };
 F.holiday = async function (rounds = 1) {
+  if (calendarPending) {
+    toast("The season calendar is still loading. Try again in a moment.");
+    return;
+  }
   if (busy || animating) {
     toast("Finish or pause at the end of the current play first.");
     return;
@@ -1390,6 +1369,7 @@ answerInterview = function (type, choice) {
     state.franchise.bulletinBoard = {
       year: state.year,
       week: state.week,
+      period: S.periodKey(state),
       bonus: 1,
     };
     S.log(
@@ -1470,8 +1450,9 @@ import("./presentation.mjs")
     installExpansionUI({ views, isBusy: () => busy, heritage });
     installCeremoniesUI({ views });
     installCalendarUI({views,initialize,isBusy:()=>busy,setBusy:value=>busy=value,settleRound});
+    calendarPending = false;
     installFrontOfficeUI({ views, isBusy: () => busy });
-    await installCareerManager({ views, isBusy: () => busy, initialize });
+    await installCareerManager({ views, isBusy: () => busy, setBusy: (value) => (busy = value), initialize });
     installNavigationUI({
       views,
       heritage,
@@ -1516,6 +1497,7 @@ import("./presentation.mjs")
     document.getElementById("startup-status")?.remove();
   })
   .catch((error) => {
+    calendarPending = false; // the legacy holiday is the fallback
     document.getElementById("startup-status")?.remove();
     console.error("Workspace presentation:", error);
     toast("The classic workspace is available while the updated layout loads.");

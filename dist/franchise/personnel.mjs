@@ -15,8 +15,12 @@ import {
   financeYear,
   playerSnap,
   seasonWeek,
+  acceleratedDead,
+  toPracticeSquad,
+  fromPracticeSquad,
 } from "./state.mjs";
 import { cut } from "./contracts.mjs";
+import { rosterLimit } from "./blockers.mjs";
 import { holdCombine } from "./ceremonies.mjs";
 import { random, clamp } from "../engine/random.mjs";
 export function movePlayer(s, id, destination) {
@@ -37,32 +41,19 @@ export function movePlayer(s, id, destination) {
       guaranteed = c?.guarantees?.[financeYear(s) - c.start] || 0;
     if (guaranteed > 0.4 * MILLION)
       throw Error(`${p.name} has $${(guaranteed / MILLION).toFixed(1)}M of guaranteed salary this year, so he can't be moved to the practice squad. Release or trade him instead.`);
-    p.status = "practice";
-    // BUG-004: remember the base salary the practice-squad wage replaces, so promoting him back
-    // this league year restores it. It used to stay at $0.4M, so demote + promote freed cap room.
-    const year = financeYear(s),
-      slot = year - (c?.start ?? year);
-    if (c && c.practiceBase?.year !== year)
-      c.practiceBase = { year, base: c.base[slot] ?? 0, salary: p.salary };
-    p.salary = 0.4;
-    f.contracts[id].base[slot] = 0.4 * MILLION;
+    // BUG-004/BUG-010: the shared move books the wage and remembers the base salary it replaces.
+    toPracticeSquad(s, p);
     p.protected = false;
   } else if (destination === "active") {
-    if (active(s).filter((p) => p.status === "active").length >= 53)
-      throw Error("The active roster is full (53/53). Waive a player or move one to the practice squad first.");
+    // BUG-010: the compliance limit (90 in the offseason), not a hard-coded 53.
+    const limit = rosterLimit(s);
+    if (active(s).filter((p) => p.status === "active").length >= limit)
+      throw Error(`The active roster is full (${limit}/${limit}). Waive a player or move one to the practice squad first.`);
     // BUG-003: seasonWeek advances through the playoffs, so an IR stint can end there too.
     if (p.status === "ir" && (p.irReturnWeek ?? 0) > seasonWeek(s))
       throw Error(`${p.name} has not served the minimum IR absence; he can return in week ${p.irReturnWeek + 1}.`);
-    // BUG-004: restore the base salary the practice-squad wage replaced this league year.
-    const c = f.contracts[id];
-    if (["practice", "elevated"].includes(p.status) && c?.practiceBase) {
-      if (c.practiceBase.year === financeYear(s)) {
-        c.base[c.practiceBase.year - c.start] = c.practiceBase.base;
-        p.salary = c.practiceBase.salary;
-      }
-      delete c.practiceBase;
-    }
-    p.status = "active";
+    // BUG-004/BUG-010: restore the base salary the practice-squad wage replaced this league year.
+    fromPracticeSquad(s, p, "active");
     p.elevations = 0;
   } else if (destination === "ir") {
     if (!p.injury) throw Error(`${p.name} is healthy. Only injured players can go on injured reserve.`);
@@ -243,11 +234,7 @@ export function ensureDraftRoom(s, team = s.team) {
   let contract = s.franchise.contracts[candidate.id],
     amount = 0;
   if (contract && !contract.ended) {
-    for (let y = financeYear(s); y < contract.start + contract.prorate; y++)
-      amount += Math.round(contract.bonus / contract.prorate);
-    amount += contract.guarantees
-      .slice(Math.max(0, financeYear(s) - contract.start))
-      .reduce((a, b) => a + b, 0);
+    amount = acceleratedDead(contract, financeYear(s)); // BUG-007
     contract.ended = true;
     s.franchise.dead.push({
       team,
@@ -305,10 +292,12 @@ export function draftPick(s, id) {
     throw Error("Your team is not on the clock.");
   let p = s.prospects.find((p) => p.id === id);
   if (!p) throw Error("Prospect already selected.");
+  // BUG-014: the overall number of this pick, read before the CPU picks advance the cursor.
+  const overall = d.cursor + 1;
   draftOne(s, d.picks[d.cursor], p);
   d.cursor++;
   advanceCpuDraft(s);
-  log(s, "Draft selection", `${p.name} joins the franchise.`, "club", { kind: "transaction", type: "draft", incoming: [{ ...playerSnap(p), college: p.college || "" }], terms: [{ label: "Pick", value: `#${d.cursor}` }] });
+  log(s, "Draft selection", `${p.name} joins the franchise.`, "club", { kind: "transaction", type: "draft", incoming: [{ ...playerSnap(p), college: p.college || "" }], terms: [{ label: "Pick", value: `#${overall}` }] });
 }
 export function tradeDown(s) {
   requireRole(s, "scout");
@@ -370,7 +359,7 @@ export function trimRoster(s) {
   if (!plan.practice.length && !plan.release.length) return;
   for (let p of plan.practice) {
     p.starter = false;
-    p.status = "practice";
+    toPracticeSquad(s, p); // BUG-010: the wage applies to automatic trims too
   }
   for (let p of plan.release) {
     p.starter = false;

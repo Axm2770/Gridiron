@@ -289,7 +289,11 @@ export function simulateExecution(input) {
     dir: rng() > 0.5 ? 1 : -1,
   }));
   // Linebackers may bite on the play-action fake and step up before dropping.
-  const bite = playAction && rng() < 0.65 ? 0.55 + rng() * 0.45 : 0;
+  // BUG-023: they bite as often as the offense has made them respect the run (input.runShare,
+  // rules.mjs runShare; 0.45 is league-typical and keeps the old 65% rate). Calling play action
+  // every snap without running no longer pulls the second level out of coverage.
+  const biteRate = 0.65 * clamp((input.runShare ?? 0.45) / 0.45, 0.15, 1.15);
+  const bite = playAction && rng() < biteRate ? 0.55 + rng() * 0.45 : 0;
   // The quarterback reads separation with an error that shrinks with awareness.
   const awareness = actors[0].skills?.awareness ?? actors[0].rating;
   const misread = actors.slice(0, 11).map(() => (rng() - 0.5) * 2.4 * clamp((105 - awareness) / 40, 0.2, 1.5));
@@ -646,7 +650,13 @@ export function simulateExecution(input) {
               x: Math.max(spot + Math.min(depth, time * 3.8), wr.x + 1.5),
               z: wr.z * 0.96,
             }
-          : wr;
+          : // BUG-023: a man defender who reads a vertical stem (the receiver driving upfield
+            // faster than any short route does) stacks 1.5 yards on top of it. He used to chase the
+            // receiver's current spot, which left him trailing by 3+ yards on every deep route
+            // (deep shots ~23 yds a play against man). Short routes are still played tight, so
+            // press man keeps beating the quick game.
+            // Past 6 yards (intermediate routes) he gets on top as well.
+            { x: wr.x + ((a.stacked ||= wr.vx > 4.5 || wr.x - spot > 6) ? 1.5 : 0), z: wr.z };
         steer(a, coverageTarget, dt, 0.97);
       }
     }
@@ -774,8 +784,10 @@ export function simulateExecution(input) {
               0.91 +
                 (receiver.rating - 75) / 250 -
                 error * 0.045 -
-                // Contested deep balls are caught less often than underneath throws.
-                (deep ? 0.22 : 0) -
+                // Contested deep balls are caught less often than underneath throws. BUG-023:
+                // 0.22 -> 0.32 (deep completion 59% -> 49% at ~17 air yards, about the NFL rate
+                // at that depth), and intermediate throws lose 0.10 (82% -> 72%).
+                (deep ? 0.32 : input.call === "Short pass" ? 0.1 : 0) -
                 (input.weather === "Rain" ? 0.09 : 0),
               0.15,
               0.97,
@@ -784,6 +796,13 @@ export function simulateExecution(input) {
           carrier = target;
           caught = true;
           catchTime = time;
+          // BUG-023: a deep ball is caught over the shoulder or adjusted to, not at full stride,
+          // so a trailing man defender closes on the catch instead of chasing a full-speed runner
+          // for 25+ yards after it.
+          if (deep) {
+            receiver.vx *= 0.5;
+            receiver.vz *= 0.5;
+          }
           emit("CatchCompleted", {
             actorId: receiver.id,
             name: receiver.name,

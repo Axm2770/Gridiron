@@ -92,7 +92,8 @@ for (const shortM of [0.1, 0.4, 1.2]) {
   const partner = (s.team + 1) % 32,
     theirs = S.roster(s, partner).filter((p) => s.franchise.contracts[p.id] && !s.franchise.contracts[p.id].noTrade && (!p.status || p.status === "active")).sort((a, b) => b.salary - a.salary)[0],
     pick = ownedPicks(s, s.team).find((p) => p.round === 1),
-    hit = S.capHit(s.franchise.contracts[theirs.id], S.financeYear(s));
+    // BUG-008: the receiving club carries the cap hit minus this year's bonus proration.
+    hit = S.tradeCapMove(s.franchise.contracts[theirs.id], S.financeYear(s)).carried;
   s.franchise.rules.cap -= S.capLedger(s).room - hit + Math.round(0.1 * S.MILLION);
   while (activeCount(s) < rosterLimit(s)) {
     const p = s.roster.find((q) => q.status === "practice");

@@ -20,34 +20,35 @@ workable) · Low (cosmetic or rare)
 | BUG-002 | Player meetings refused for the rest of the playoffs and the whole offseason | Progression | High | Verified | `test-league-clock.mjs` |
 | BUG-003 | User injuries frozen in the playoffs; medical decisions never delegated; IR stints never end | Gameplay | High | Verified | `test-league-clock.mjs` |
 | BUG-004 | Practice-squad demotion + promotion permanently cuts salary (cap exploit) | Gameplay | High | Verified | `test-league-clock.mjs` |
-| BUG-005 | Other s.week-keyed clocks freeze through the playoffs and offseason | Progression | Medium | Open | — |
-| BUG-006 | Round settlement is not atomic in commitMatch / legacy holiday | Save/Data | Medium | Open | — |
-| BUG-007 | Dead-money formulas disagree with cut() (expiry, retirement, void years, CPU releases) | Gameplay | Medium | Open | — |
-| BUG-008 | Trade preview overstates the incoming player's cap hit | Gameplay | Medium | Open | — |
+| BUG-005 | Other s.week-keyed clocks freeze through the playoffs and offseason | Progression | Medium | Verified | `test-league-clock.mjs` |
+| BUG-006 | Round settlement is not atomic in commitMatch / legacy holiday | Save/Data | Medium | Verified | `test-round-settlement.mjs` |
+| BUG-007 | Dead-money formulas disagree with cut() (expiry, retirement, void years, CPU releases) | Gameplay | Medium | Verified | `test-dead-money.mjs` |
+| BUG-008 | Trade preview overstates the incoming player's cap hit | Gameplay | Medium | Verified | `test-dead-money.mjs`, `test-actionable-fixes.mjs` |
 | BUG-009 | Quick trade and the trade desk use different value models and windows | AI | Medium | Verified | `test-ai-valuation.mjs` |
-| BUG-010 | Practice-squad wage applied only by movePlayer, not by trim/upkeep paths | Gameplay | Medium | Open | — |
+| BUG-010 | Practice-squad wage applied only by movePlayer, not by trim/upkeep paths | Gameplay | Medium | Verified | `test-practice-squad.mjs` |
 | BUG-011 | Peak-age tables disagree between development and the market | AI | Low | Verified | `test-ai-valuation.mjs`, `test-guide.mjs` |
 | BUG-012 | Pick valuation (projectedSlot) ignores playoff exits | AI | Low | Verified | `test-ai-valuation.mjs` |
-| BUG-013 | Career.load can interleave with a simulation and is not single-flight | Save/Data | Medium | Investigating | — |
-| BUG-014 | Classic draft logs the wrong pick number | UI/UX | Low | Open | — |
-| BUG-015 | Double-clicking a conversation choice may answer two steps | UI/UX | Low | Investigating | — |
-| BUG-016 | Instant-replay timer is not cancellable and ignores busy | UI/UX | Low | Investigating | — |
-| BUG-017 | Legacy F.holiday / F.stopHoliday live until the calendar UI installs | Progression | Low | Investigating | — |
-| BUG-018 | `animating` stays true if a snap throws | UI/UX | Low | Investigating | — |
-| BUG-019 | Update "Reload now" may drop the last debounced autosave | Save/Data | Low | Investigating | — |
-| BUG-020 | Unbounded ledgers and quadratic pick-ledger lookups | Performance | Low | Investigating | — |
-| BUG-021 | Expired contracts may be logged as releases | UI/UX | Low | Investigating | — |
+| BUG-013 | Career.load can interleave with a simulation and is not single-flight | Save/Data | Medium | Verified | browser check (in-flight load refuses a holiday; failed load keeps the career) |
+| BUG-014 | Classic draft logs the wrong pick number | UI/UX | Low | Verified | `test-franchise.mjs` |
+| BUG-015 | Double-clicking a conversation choice may answer two steps | UI/UX | Low | Verified | browser check (CDP double-click: 2 steps before, 1 after) |
+| BUG-016 | Instant-replay timer is not cancellable and ignores busy | UI/UX | Low | Verified | `test-playback-guards.mjs` |
+| BUG-017 | Legacy F.holiday / F.stopHoliday live until the calendar UI installs | Progression | Low | Verified | browser check (delayed data: holiday refused until the calendar installs) |
+| BUG-018 | `animating` stays true if a snap throws | UI/UX | Low | Verified | `test-playback-guards.mjs` |
+| BUG-019 | Update "Reload now" may drop the last debounced autosave | Save/Data | Low | Verified | `test-update-banner-save.mjs` |
+| BUG-020 | Unbounded ledgers and quadratic pick-ledger lookups | Performance | Low | Verified (pick ledger) · Deferred (contract pruning) | `test-pick-ledger.mjs` |
+| BUG-021 | Expired contracts may be logged as releases | UI/UX | Low | Verified | `test-transactions.mjs` |
 | BUG-022 | Live games: the opponent defense lined up in the user's own front and disguise shell | Gameplay | Medium | Verified | `test-adaptive-ai.mjs` |
-| BUG-023 | Engine call-vs-coverage matchups are extreme (deep shots ~13 yds/play, quick game vs man ~3) | Gameplay | Medium | Open | — |
+| BUG-023 | Engine call-vs-coverage matchups are extreme (deep shots ~24 yds/play vs man; one call every snap scored 35–46 points) | Gameplay | Medium | Verified | `test-adaptive-ai.mjs`, `test-match-calibration.mjs`, `test-user-team-scoring.mjs`, `test-tactics-depth.mjs` |
 | BUG-024 | Fragmented type system: 49 font sizes, 75 tracking values, 3 faces, 351 `!important` type overrides, fluid fractional titles, invalid font shorthands | UI/UX | Medium | Verified | `test-ui-consistency.mjs` + browser check (docs/ui-audit.md) |
 | BUG-025 | Crests pixelated inconsistently: SVG mosaic broke outlines into dots on pages and did not render in dialogs | UI/UX | Medium | Verified | `test-ui-consistency.mjs` + browser check |
-| BUG-026 | Buttons, tabs and chips at dozens of different heights and fonts across screens | UI/UX | Low | Fixed (partly) | browser check (button/chip height histograms) |
+| BUG-026 | Buttons, tabs and chips at dozens of different heights and fonts across screens | UI/UX | Low | Fixed (partly) · remainder Deferred | browser check (button/chip height histograms) |
 | BUG-027 | DM Sans and Barlow are loaded from Google Fonts; the desktop CSP blocks them, so the shipped app reads in the system font | UI/UX | Medium | Open | — |
 | BUG-028 | No single priority model: "high" priority outside the tiers, decisions of equal weight at different priorities, badges counting different things | Notifications | Medium | Verified | `test-notifications.mjs` |
 | BUG-029 | Duplicate, stale and private notifications: 3–5 messages per injury, trade offers left open after they closed, private office matters printed as news | Notifications | Medium | Verified | `test-notifications.mjs`, `test-newsroom-analysis.mjs` |
 | BUG-030 | Routine noise: ~10 inbox messages a round, rumours about other clubs, weekly practice reports, a rehab talk every third round | Notifications | Low | Verified | `test-notifications.mjs` |
 | BUG-031 | "Pause simulations for urgent decisions" could be switched off but the calendar ignored it | Notifications | Low | Verified | `test-notifications.mjs` |
 | BUG-032 | Inbox and news links to "League", "Transfers" and "Draft room" open no screen (render throws) | Notifications | Medium | Verified | `test-notifications.mjs` |
+| BUG-033 | "Sim to next drive" from halftime made no progress when the home team had the ball at the half | Progression | Medium | Verified | `test-matchday-sim.mjs` |
 
 ## Bugs
 
@@ -171,7 +172,15 @@ workable) · Low (cosmetic or rare)
 - **Dependencies / risks:**
   - Changing reputation or social keys alters how often effects apply in the playoffs, so check the fan and drama balance.
   - Keep the regular-season keys identical so existing `seen` lists still dedupe.
-- **Status:** Open (Phase 5).
+- **Fix (Phase 5):**
+  - `state.seasonWeek` keeps counting through the offseason (weeks since 1 September of the season year, never below the last playoff value), so no timer runs backwards between the championship and the next season; `state.phaseKey` gives `year:phase:week` in the regular season (old `seen` lists still match) and `periodKey`-based keys in the playoffs and offseason.
+  - Reputation (`syncReputation`), the social round key, the arrivals story cap and the trade fan reaction/social keys use `phaseKey`/`periodKey`.
+  - Board and team meetings: the cooldown counts `seasonWeek` (entries store `at`; old entries fall back to `week`), and meeting message ids get a per-period suffix in the playoffs/offseason so a second meeting is not swallowed as a duplicate.
+  - Promises carry `dueAt` in `seasonWeek` units; `state.promiseClock` judges them (old promises fall back to `due`, which equals `seasonWeek` in the regular season; a promise from an earlier season is overdue). Press claims and "latest press" use `at`.
+  - Re-injury windows store `reinjuryYear` and close at the end of their season.
+  - Bulletin-board quotes store `period` (live bridge checks it; old saves keep the year/week match).
+  - The rivalry preview key stays `preview:year:week`: previews only fire in the regular season.
+- **Status:** Verified. `test-league-clock.mjs`: seasonWeek strictly increases from the wild card round through six offseason steps; reputation, social and arrivals keys change every playoff round and offseason week; promises made in the playoffs fall due and are judged in the same postseason; old promises still work; last season's re-injury window is closed; a board meeting held in the wild card round cools down within the postseason/offseason and old cooldown entries still work.
 
 ### BUG-006 — Round settlement is not atomic in commitMatch and the legacy holiday
 
@@ -189,7 +198,8 @@ workable) · Low (cosmetic or rare)
 - **Proposed solution:** in `commitMatch` (and the legacy `F.holiday`), take `const before = structuredClone(state)` before `settleRound`, and restore it in the catch. That matches the calendar path. Alternatively, build the round on a clone and commit through `S.transact`.
 - **Feasibility:** High. The change is about four lines. Cloning costs about 30–80 ms on long careers, which the calendar path already pays.
 - **Dependencies / risks:** `interviewPending` and `postgameReport()` must run only after a successful settlement.
-- **Status:** Open (Phase 5). A comment at `settleRound` references this ID.
+- **Fix (Phase 5):** `matchday-sim.commitRound(s, results, simulated, { live })` applies the worker stats and decision logs, morale, the result log, `live = null`, `finishRound` and the calendar stage to a `structuredClone` and returns it. `ui.mjs settleRound` (used by commitMatch, the legacy holiday and the calendar) swaps `state` only after it returns, then saves. `interviewPending` and the postgame report still run only after a successful settlement.
+- **Status:** Verified. `test-round-settlement.mjs`: a successful settlement leaves the input untouched and adds stats once; a throw inside `finishRound` (corrupt promise list) leaves state, live game, week, standings and log exactly as before, while the old in-place path had already written standings; after repair the round settles once.
 
 ### BUG-007 — Dead-money formulas disagree with cut()
 
@@ -204,7 +214,8 @@ workable) · Low (cosmetic or rare)
 - **Expected:** one dead-money rule.
 - **Proposed solution:** add `acceleratedDead(c, year)` to `state.mjs`, with the same loop as `cut()`, and call it from every listed path. Keep any intentional differences, such as "guarantees not owed on expiry", as explicit parameters.
 - **Feasibility:** Medium. There are several call sites, and CPU cap balance shifts slightly. Rerun `test-market-realism` and `test-bughunt-sim`.
-- **Status:** Open (Phase 5). A comment at `state.bonusCharge` references this ID.
+- **Fix (Phase 5):** `state.acceleratedDead(c, year, { guarantees })` (= `remainingProration` + `remainingGuarantees`) is the one rule. `cut()`, `blockers.releaseSavings`, `cap-sheet.deadIfReleased`, `market.remainingBonus`, the draft-room release, CPU roster upkeep, CPU free-agency releases, camp cuts and expiry use it; retirement and practice-squad poaching pass `guarantees: false` (the player leaves under no obligation / a new contract), as before. CPU releases now also book remaining guarantees, like a user release.
+- **Status:** Verified. `test-dead-money.mjs`: on a contract with an odd bonus, void years, a restructure and guarantees, `cut()`, the cap sheet, release savings and `acceleratedDead` agree to the cent (and exceed the old formula); a CPU roster release books the same amount; expiry accelerates the remaining signing and restructure charges. `test-market-realism` and `test-bughunt-sim` pass.
 
 ### BUG-008 — Trade preview overstates the incoming player's cap hit
 
@@ -217,7 +228,8 @@ workable) · Low (cosmetic or rare)
 - **Steps to reproduce:** in the harness, one partner player had a hit of $1.9M including $0.38M of proration. The preview counts $1.9M; after the trade the user's ledger carries $1.52M.
 - **Proposed solution:** in `capDelta`, count incoming players as `capHit − current bonus proration`, using a helper shared with `executeTrade.move`.
 - **Feasibility:** High.
-- **Status:** Open (Phase 5). A comment at `capDelta` references this ID.
+- **Fix (Phase 5):** `state.tradeCapMove(c, year)` returns the hit, the dead money the sending club keeps (every remaining bonus charge) and what the receiver carries (hit − this year's proration). `market.capDelta` (preview, blockers, `capAfter`) and `executeTrade` both use it.
+- **Status:** Verified. `test-dead-money.mjs` executes several player-for-player trades with prorated bonuses on both sides and checks that each club's ledger change equals the preview (and is below the old preview). `test-actionable-fixes.mjs` builds its "cap short" case from the carried amount (expectation updated: the old case relied on the overstated preview).
 
 ### BUG-009 — Quick trade and the trade desk disagree on value and windows
 
@@ -245,7 +257,8 @@ workable) · Low (cosmetic or rare)
 - **Steps to reproduce:** confirmed by code inspection (`trimRoster` lines 374–377 only set `status`).
 - **Proposed solution:** move "demote to practice" into one helper (status, wage, `practiceBase`) used by all four paths, and use the compliance roster limit for promotion.
 - **Feasibility:** Medium. CPU cap room rises at camp, which feeds free agency. Rebalance with `test-market-realism`.
-- **Status:** Open (Phase 5).
+- **Fix (Phase 5):** `state.toPracticeSquad(s, p, year)` / `fromPracticeSquad(s, p, status, year)` are the one move: the wage replaces this league year's base (never below this year's guarantee, never raising a lower salary), the replaced base is remembered and restored by a promotion in the same league year. `movePlayer`, `trimRoster`, the user's front-office upkeep (demotions and promotions), CPU roster upkeep and CPU camp cuts use them. Promotion checks the compliance roster limit (`blockers.rosterLimit`: 90 in the offseason) instead of a hard-coded 53.
+- **Status:** Verified. `test-practice-squad.mjs` (trim books the wage and a promotion restores the full hit; CPU upkeep books the wage and remembers the base; guarantee floor and no raise; idempotent; 54th active player allowed in the offseason). `test-league-clock.mjs` (BUG-004 exploit) and `test-market-realism` pass.
 
 ### BUG-011 — Peak-age tables disagree
 
@@ -280,7 +293,9 @@ workable) · Low (cosmetic or rare)
   - Set `switching = true` before the first await, and have `isBusy()` include `switching`.
   - Wrap `load` with `singleFlight`.
   - Restore the previous state, id and metadata if the load fails.
-- **Status:** Investigating. Needs a browser repro on a long career.
+- **Fix (Phase 5):** `Career.load` sets the game's busy flag (new `setBusy` passed by ui.mjs) from its first await, so the holiday, calendar and match commit refuse while a load is in flight; it is wrapped in `singleFlight`; if anything fails after the swap, the previous state, id, metadata, payload and league are restored (and the store's active id put back). The busy flag is cleared and the view re-rendered in a `finally`.
+- **Reproduction:** not reproduced with a real slow flush (needs a very large save). Browser check instead: `Career.load('no-such-career')` immediately followed by `F.holiday(1)` → the holiday is refused ("Finish the current play…") while the load is in flight, the load fails with "Career not found", the state object is unchanged, and a later calendar sim runs normally.
+- **Status:** Verified (browser check; no unit harness for the career manager).
 
 ### BUG-014 — Classic draft logs the wrong pick number
 
@@ -288,48 +303,53 @@ workable) · Low (cosmetic or rare)
 - **Severity / priority:** Low / P4.
 - **Category:** UI/UX
 - **Description:** The log card reads `#${d.cursor}` after `d.cursor++` and `advanceCpuDraft`, which runs the CPU picks up to the user's next pick. The inbox shows the next user pick's number, not the one just made. `draft-room.makeUserPick` is correct.
-- **Proposed solution:** capture `const slot = d.cursor + 1` before advancing.
-- **Status:** Open (Phase 5). Confirmed by code inspection.
+- **Fix (Phase 5):** `draftPick` reads `overall = d.cursor + 1` before the CPU picks advance the cursor.
+- **Status:** Verified. `test-franchise.mjs` checks every user pick's log card in a full sanctioned draft.
 
 ### BUG-015 — Double-clicking a conversation choice may answer two steps
 
 - **System:** UI/UX · `career-scenes.mjs` choice handler
 - **Severity / priority:** Low / P3.
 - **Description:** After a choice, `CI.scene()` re-renders synchronously with the next step's options in the same place. The keyboard path ignores repeats, but mouse clicks have no guard.
-- **Proposed solution:** ignore choice clicks for about 250 ms after a re-render, or disable the buttons until the next frame.
-- **Status:** Investigating. Needs a browser double-click repro.
+- **Reproduction (Phase 5):** confirmed in headless Chrome: a CDP double-click (mousePressed/Released with clickCount 1 then 2) on the first choice answered both steps and closed the conversation.
+- **Fix:** `CI.choose` ignores a second choice within 300 ms.
+- **Status:** Verified. Same browser check after the fix: one step answered (`choicesMade` 0 → 1, step 1), the conversation stays open.
 
 ### BUG-016 — Instant-replay timer is not cancellable and ignores busy
 
 - **System:** UI/UX · `stadium.js` replay `setTimeout(…, 650)`
 - **Severity / priority:** Low / P4.
 - **Description:** The timer handle is not stored, so `finishMatchPlayback` cannot cancel it, and it does not check `isBusy()`. A quick sim started within 650 ms of a big play can start a replay mid-sim, and "Postgame report" then waits silently until the replay ends.
-- **Proposed solution:** store the handle, clear it in `finishMatchPlayback`, and skip the replay while busy.
-- **Status:** Investigating.
+- **Reproduction:** not reproduced (needs a 3D big play and a quick sim inside 650 ms); confirmed by code inspection.
+- **Fix (Phase 5, defensive):** the handle is stored (`replayTimer`), cleared by `finishMatchPlayback` and by the next snap, and the callback returns while `window.gridironBusy()` (ui.mjs busy flag) is true.
+- **Status:** Verified. `test-playback-guards.mjs` checks the wiring in stadium.js (WebGL can't run under Node).
 
 ### BUG-017 — Legacy F.holiday / F.stopHoliday live until the calendar UI installs
 
 - **System:** Progression · `ui.mjs` `F.holiday`/`F.stopHoliday` vs `calendar-ui.mjs`
 - **Severity / priority:** Low / P4.
 - **Description:** `installCalendarUI` runs after the asynchronous presentation fetches. A holiday started before then runs the legacy loop. After the install, Stop sets the calendar's flag instead, so the legacy loop runs to the offseason.
-- **Proposed solution:** have the calendar's `stop` also call the previous `F.stopHoliday`, or disable holiday buttons until the install completes.
-- **Status:** Investigating. Needs a throttled-network repro.
+- **Reproduction (Phase 5):** headless Chrome with the ratings/production data delayed by 4 s: before the fix `F.holiday(1)` ran the legacy loop during that window.
+- **Fix:** the legacy `F.holiday` refuses ("The season calendar is still loading. Try again in a moment.") until `installCalendarUI` has replaced it; if the presentation fails to load, the flag clears and the legacy loop stays as the fallback.
+- **Status:** Verified. Browser check: during the delay the holiday is refused; after the install `F.stopHoliday === Calendar.stop`.
 
 ### BUG-018 — `animating` stays true if a snap throws
 
 - **System:** UI/UX · `match.js` / `stadium.js` snap
 - **Severity / priority:** Low / P4.
 - **Description:** `animating = true` is set before `resolveSnap()` with no try/finally. An exception leaves Snap, holidays and `commitMatch` refusing silently until playback is reset.
-- **Proposed solution:** wrap the snap in try/catch, and clear `animating` and toast on failure.
-- **Status:** Investigating. No current throw is known.
+- **Reproduction:** no natural throw is known; reproduced with a resolver that throws.
+- **Fix (Phase 5, defensive):** the 2D snap (match.js) and the 3D snap (stadium.js) resolve inside try/catch; `snapFailed` clears `animating`, logs, toasts "That play could not be run: …" and re-renders.
+- **Status:** Verified. `test-playback-guards.mjs`: a throwing resolver leaves `animating` false and a toast; the next snap runs.
 
 ### BUG-019 — Update "Reload now" may drop the last debounced autosave
 
 - **System:** Save/Data · `ui/update-banner.mjs` / `update-loader.mjs` → `updates:reload` → `mainWindow.reload()`
 - **Severity / priority:** Low / P3.
 - **Description:** Autosave is debounced by 450 ms. Reload relies on `pagehide` starting an IndexedDB write that may not complete before the page unloads.
-- **Proposed solution:** `await Career.save()` (flush) before calling `api.reload()`.
-- **Status:** Investigating. Needs a desktop repro.
+- **Reproduction:** not reproduced on a desktop build (needs a pending update); confirmed by code inspection (the startup loader already saved first; the banner did not).
+- **Fix (Phase 5, defensive):** `installUpdateBanner(api, { save })` awaits the career flush (bootstrap's `saveActiveCareer`: autosave + `Career.flush`) before `api.reload()`, disables the buttons meanwhile, and if the save fails it keeps the game open and says so.
+- **Status:** Verified. `test-update-banner-save.mjs` (reload waits for the save, a double-click doesn't reload twice, a failed save doesn't reload, bootstrap wiring). `test-update-loader` passes.
 
 ### BUG-020 — Unbounded ledgers and quadratic pick-ledger lookups
 
@@ -341,14 +361,19 @@ workable) · Low (cosmetic or rare)
   - Index the pick ledger by id once per call.
   - Prune ended contracts older than their last dead-money year at `rollSeason`.
   - Measure first: count contracts after 5 seasons and time `transact` before and after.
-- **Status:** Investigating. Needs measurement on a long career.
+- **Measured (Phase 5):** new career: 1,696 contracts; `ensurePickLedger` 0.37 ms per call, `evaluateTrade` with 8 picks 4.4 ms. With 5× the contracts (8,480, as after several seasons) and 2,000 dead-money rows: `capLedger` 0.97 ms per call, `transact` 31 ms.
+- **Fix:** `ensurePickLedger` indexes ids in a Set once per call and only rebuilds the array when a past draft needs pruning: 0.37 → 0.04 ms per call; `evaluateTrade` 4.4 → 1.5 ms.
+- **Deferred:** pruning ended contracts. `capLedger` at ~1 ms per call is acceptable, and ended contracts are still read by contract history, transactions and dead-money explanations; pruning them safely needs an audit of those readers. Proposed: an index of live contracts per team maintained by the contract functions, if long careers show it is needed.
+- **Status:** Verified (pick ledger, `test-pick-ledger.mjs`); contract pruning Deferred.
 
 ### BUG-021 — Expired contracts may be logged as releases
 
 - **System:** UI/UX · `transactions.mjs` (`deal.start + deal.years <= s.year`)
 - **Severity / priority:** Low / P4.
 - **Description:** Expiry runs on offseason market day 3, when `financeYear(s)` is `s.year + 1`. The "expired" test uses `s.year`, so deals ending that league year may be classified as releases.
-- **Status:** Investigating. A first harness found no expiring user contracts in the test career; retry with a contract set to end that year.
+- **Reproduction (Phase 5):** confirmed: offseason with `leagueYear = year + 1` and a deal whose last season was the one just played (`start + years = year + 1`) moved to free agency is classified "released".
+- **Fix:** compare with `financeYear(s)`.
+- **Status:** Verified. `test-transactions.mjs` (the real expiry case).
 
 ### BUG-022 — Live games: the opponent defense lined up in the user's own front and shell
 
@@ -364,13 +389,27 @@ workable) · Low (cosmetic or rare)
 
 ### BUG-023 — Engine call-vs-coverage matchups are extreme
 
-- **System:** Gameplay · `engine/execution.mjs` (not changed: core tuning is out of scope)
+- **System:** Gameplay · `engine/execution.mjs`, `engine/rules.mjs`, `franchise/fast-worker.mjs`, `engine-bridge.mjs`
 - **Severity / priority:** Medium / P3 (balance).
 - **Category:** Gameplay
 - **Description:** Measured with the real engine (480 snaps per cell, four real-roster matchups, spot 35): a deep pass averages 9.5 yds against any zone and 20.9 against man coverage; play action 10.4 / 15.7; the quick game 6.7 against Cover 3 but 3.2 against man; a screen 6.4 against zone and −0.1 (5% success) against man. A user who calls "Deep pass" on every snap with "Repeat selected play" averaged 41–44 points a game against coordinators that never adapt.
 - **Mitigation (Phase 2):** the adaptive coordinators answer repeated deep shots with two-deep zone shells, which removes the man-coverage snaps the shots feed on: 41.0 → 37.7 points and 12.4 → 10.5 yds/play from Q1 to the second half (`test-adaptive-ai.mjs`). Deep shots cannot be pushed below ~9.5 yds/play without engine changes.
-- **Proposed solution:** a dedicated engine-balance pass (deep completion probability against zone depth, screen outcome against man) re-checked by `test-match-calibration`, `test-user-team-scoring` and `test-tactics-depth`.
-- **Status:** Open.
+- **Root cause (Phase 5, measured with a scratch harness: 512 engine snaps per call × coverage, four real-roster matchups, spot 35; and 32 fast-worker games of Denver against varied opponents per call, the user calling one play on downs 1–3):**
+  - Man defenders steered at the receiver's current spot, so on every vertical route they trailed by ~3 yards; a caught deep ball then ran ~28 yards after the catch against man (vs ~3.5 against zone).
+  - Deep completion was 59% at ~17 air yards and short completion 82%: higher than NFL rates at those depths.
+  - Play-action fakes pulled linebackers up 65% of the time even when the offense never ran.
+- **Fix (targeted):**
+  1. A man defender who reads a vertical stem (receiver faster than 4.5 yd/s upfield) or a route past 6 yards stacks 1.5 yards on top of it; short routes are still played tight, so press man keeps beating the quick game (the adaptive counter relies on that).
+  2. Deep catch penalty 0.22 → 0.32 and a 0.10 penalty for "Short pass" (completion 59% → 49% deep, 82% → 72% short).
+  3. A deep ball is caught at half speed (adjusting to it), so trailing defenders close.
+  4. Play-action bite rate = 65% × (run share / 0.45), clamped 0.15–1.15. `rules.runShare` counts the offense's called runs and dropbacks this game (new `runs`/`dropbacks` counters on match stats, shrunk toward 45%); the fast worker and the live bridge pass it as `runShare`. The staff mix (≈45% runs) keeps the old rate.
+  - Tried and dropped: a Cover 1 free safety that stays deep (it removed the underneath double that makes press man beat the quick game), a constant man cushion (same problem), a time-based cushion (too late on deep routes), interception odds scaled by flight time (no benefit, more deep INTs).
+- **Before → after (yds/play; man coverage column):** deep pass 23.7 → 9.9 (zone 12.2 → 9.4); play action 22.3 → 11.5 (zone 13.5 → 10.4); short pass 12.1 → 7.5 (zone 8.6 → 7.6); quick pass 3.8 → 3.9; screen 0.7 → 1.5 (zone 6.3, unchanged); runs unchanged.
+- **Before → after (points a game, one call every snap, adaptive coordinators on / off):** deep pass 37.7 / 41.0 → 25.3 / 25.7; play action 45.8 / 48.5 → 28.4 / 29.4; short pass 35.3 / 38.3 → 26.9 / 27.8; quick pass 20.5 / 24.3 → 20.9 / 23.7; inside run 16.8 / 23.9 → 17.3 / 24.0; staff mix 22.5 / 22.9 → 22.4 / 22.1. Games with 40+ points under deep-shot spam: 47% → 6%.
+- **League scoring:** CPU v CPU (48 games) 21.5 → 20.0 points per team (median 21 both, max 42 → 35, INT rate 1.9% → 1.8%); `test-match-calibration` 19.9 → 18.7; `test-user-team-scoring` season 21.0 → 19.8 points per team (max 49 → 45). The drop comes from the deep catch rate; it stays in the calibrated ranges and the median team still scores 21.
+- **Test expectations changed (intended):** `test-adaptive-ai` "strong club, deep pass every snap wins > 50%" now bounds what adaptation costs (win rate within 0.15 of the unadapted games): deep-shot spam no longer wins by itself (strongest club vs the 8 weakest: 0.40 win rate without adaptation, 0.33 with). Every other assertion in the four guards is unchanged and passes.
+- **Remaining:** the strongest club calling play action every snap against the 8 weakest clubs still scores ~35 a game (its staff mix scores ~22 against them); screens against man still gain ~1.5 yds. Proposed follow-up: a pass-rush pass (engine sack rate is ~1% of dropbacks against ~6.5% in the NFL, so long-developing play action is nearly risk-free) and screen blocking against man.
+- **Status:** Verified. `test-match-calibration.mjs`, `test-user-team-scoring.mjs`, `test-tactics-depth.mjs`, `test-adaptive-ai.mjs` and the full suite pass.
 ### BUG-024 — Fragmented type system (sizes, tracking, faces and `!important` fights)
 
 - **System:** UI/UX · every stylesheet in `dist/`, `ui/pixel.css` typography block
@@ -398,6 +437,7 @@ workable) · Low (cosmetic or rare)
 - **Description:** Single-line text buttons came in 26–40px heights with 11–14px labels (e.g. Inbox categories 29px, News segments 28px, Analysis tabs 39px, Tactics tabs 40px); chips in 16 heights from 15 to 34px across ~20 chip classes.
 - **Fix:** three control heights (`--gd-control-sm` 28, `-md` 34, `-lg` 40) applied to `button.small`/`.gd-btn`, every tab and segmented strip, dialog footers and the header toolbar, all with 12px bold labels; one chip spec (11px bold uppercase, label tracking, 20px tall, 2px frame) shared by the common chip classes.
 - **Status:** Fixed (partly). Card-like buttons (scheme cards, roster rows) keep their own heights by design; a few rare one-off chips remain. Remaining heights are listed in docs/ui-audit.md.
+- **Phase 5:** remainder Deferred. The last ~14 button and chip heights are one-off classes on rare screens; finishing them needs the audit tooling run per screen, which was not cheap within this pass. No change.
 
 ### BUG-027 — Body face depends on Google Fonts, which the desktop app blocks
 
@@ -453,3 +493,13 @@ workable) · Low (cosmetic or rare)
 - **Fix:** route aliases (League → League desk, Transfers → Market, Draft room → Draft), which also repair links already stored in saves.
 - **Status:** Verified. `test-notifications.mjs` checks every message and story route after a simulated season; the browser check opens `W.open('League')` and lands on the League desk.
 
+### BUG-033 — "Sim to next drive" from halftime made no progress
+
+- **System:** Progression · `engine/sim-targets.mjs` `simTargetPlan`
+- **Severity / priority:** Medium / P2. Matchday continuation stalls at halftime.
+- **Category:** Progression
+- **Description:** From halftime the "drive" target compares `m.poss` with the receiving team (1). Before the second half is resumed, `m.poss` still holds the last first-half possession, so when the home team had the ball at the half the target counted as reached before the loop ran: no plays, still at halftime, every time.
+- **Steps to reproduce:** found by `test-adaptive-ai` (segmented continuation looped 400 times at halftime after the BUG-023 change altered the first half). Any match at halftime with `poss = 0` and `target: "drive"`.
+- **Root cause (confirmed):** `reached()` evaluated stale first-half possession at halftime.
+- **Fix:** starting at halftime, nothing is reached until the second half has kicked off (`if (m.halftime) return false` after the halftime-specific targets).
+- **Status:** Verified. `test-matchday-sim.mjs` plays a drive from halftime with either team holding the ball at the half; `test-adaptive-ai` segmented continuation matches the one-run game.

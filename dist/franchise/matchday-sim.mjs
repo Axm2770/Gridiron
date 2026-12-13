@@ -5,6 +5,7 @@ import { jobTactics } from "./tactics.mjs";
 import { SIM_TARGETS, matchFingerprint } from "../engine/sim-targets.mjs";
 import { commentaryFor } from "../engine/commentary.mjs";
 import { priorFor } from "./adaptive-ai.mjs";
+import { finishRound } from "./lifecycle.mjs";
 export const periodLabel = (m) =>
   m.finished
     ? "Final"
@@ -39,6 +40,43 @@ export function roundJob(s, g, { live = null } = {}) {
     },
     live: live && g.a === live.a && g.b === live.b ? structuredClone(live) : null,
   };
+}
+// BUG-006: settles a played round atomically. Everything (worker stats and decision logs, morale,
+// the result log, clearing the finished live game, finishRound) is applied to a clone, which is
+// returned; if any step throws, the caller's state is untouched: the live game is still there,
+// no stats were added twice, and nothing half-settled can be saved. `results` holds every
+// fixture of the round, `simulated` the worker results among them.
+export function commitRound(s, results, simulated, { live = null } = {}) {
+  const d = structuredClone(s);
+  for (const result of simulated) for (const x of result.decisions || []) recordDecision(d, x);
+  for (const result of simulated)
+    for (const record of result.stats || []) {
+      const p = S.roster(d, record.team).find((p) => p.id === record.id);
+      if (!p) continue;
+      // Players added mid-career (draft picks in older saves) may have no stats record yet.
+      const stats = ((p.stats ??= {})[d.year] ??= {});
+      for (const [key, value] of Object.entries(record)) if (!["team", "id"].includes(key)) stats[key] = (stats[key] || 0) + value;
+    }
+  const ours = results.find((r) => r.a === d.team || r.b === d.team);
+  if (ours) {
+    const k = ours.a === d.team ? 0 : 1,
+      won = ours.score[k] > ours.score[1 - k];
+    d.morale = Math.max(35, Math.min(99, d.morale + (won ? 4 : -5)));
+    d.lastMatch = ours.match || live;
+    S.log(d, won ? "A win for the franchise" : "A difficult result", `${clubs[d.team][2]} ${ours.score[k]}–${ours.score[1 - k]}.`, "club", {
+      kind: "score",
+      team: d.team,
+      opp: k ? ours.a : ours.b,
+      us: ours.score[k],
+      them: ours.score[1 - k],
+      home: k === 0,
+      label: `Week ${d.week + 1}`,
+    });
+  }
+  d.live = null;
+  finishRound(d, results);
+  d.franchise.calendar.stage = d.phase === "offseason" ? "League meeting" : "Weekly preparation";
+  return { state: d, ours };
 }
 export function applyMatchSegment(state, result) {
   if (

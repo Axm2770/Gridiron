@@ -5,6 +5,7 @@
 // Own-club arrivals become Signing / CoachingMove events (pixel cutscene + social reaction);
 // notable arrivals elsewhere become compact newsroom cards. Deterministic and idempotent.
 import { emitGameEvent, ensureEventLog } from "./event-bus.mjs";
+import { phaseKey } from "./state.mjs";
 import { postStory, ensureOffice } from "./newsroom.mjs";
 
 const hash = (s) => {
@@ -129,7 +130,7 @@ export function detectArrivals(s, { leagueThreshold = 76, leaguePerWeek = 8, own
     return out;
   }
   const a = f.arrivals,
-    weekKey = `${s.year}:${s.phase}:${s.week}`;
+    weekKey = phaseKey(s); // BUG-005: the story cap resets each offseason week
   if (a.weekly?.key !== weekKey) a.weekly = { key: weekKey, count: 0 };
   const moves = [];
   for (const [id, team] of Object.entries(now.players)) {

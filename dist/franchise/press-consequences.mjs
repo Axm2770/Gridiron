@@ -9,6 +9,7 @@
 import { applyMood, postMessage } from "./newsroom.mjs";
 import { ensureSocial } from "./social-engine.mjs";
 import { changeCoachReputation, dialogueConsequences } from "./career-systems.mjs";
+import { seasonWeek, periodKey } from "./state.mjs";
 
 const clamp = (n, a = 0, b = 100) => Math.max(a, Math.min(b, n));
 const lastName = (name = "") => String(name).trim().split(/\s+/).filter((w) => !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w)).at(-1) || name;
@@ -295,7 +296,7 @@ export function applyPressConference(s, c) {
   fx.media += media2;
   if (follow && !player) fx.team += follow.id === "unite" ? 1 : follow.id === "demand" ? (ctx.result === "loss" ? 0 : -1) : 0;
   // Credibility: bold claims are remembered and checked against results.
-  const recentClaim = room.claims.find((x) => !x.tested && x.year === s.year && s.week - x.week <= 1 && x.key !== id);
+  const recentClaim = room.claims.find((x) => !x.tested && x.year === s.year && seasonWeek(s) - (x.at ?? x.week) <= 1 && x.key !== id);
   if (c.type === "post" && recentClaim) {
     recentClaim.tested = true;
     if (ctx.result === "loss") {
@@ -318,7 +319,7 @@ export function applyPressConference(s, c) {
       fx.fans = Math.floor(fx.fans / 2);
       notes.push("Low credibility: fans have heard it before");
     }
-    room.claims.unshift({ key: id, year: s.year, week: s.week, text: c.choicesMade[0]?.text || "", tested: false });
+    room.claims.unshift({ key: id, year: s.year, week: s.week, at: seasonWeek(s), text: c.choicesMade[0]?.text || "", tested: false });
     room.claims = room.claims.slice(0, 20);
   }
   if (tone === "humble") room.credibility = clamp(room.credibility + 2);
@@ -356,7 +357,7 @@ export function applyPressConference(s, c) {
     }
     if (follow.id === "promise") {
       const cinema = (s.franchise.cinema ??= { history: [], promises: [], active: null });
-      (cinema.promises ??= []).push({ playerId: player.id, name: player.name, year: s.year, week: s.week, due: s.week + 1, type: "Playing time", public: true, done: false });
+      (cinema.promises ??= []).push({ playerId: player.id, name: player.name, year: s.year, week: s.week, due: s.week + 1, dueAt: seasonWeek(s) + 1, type: "Playing time", public: true, done: false });
       reaction = `${player.name} has been promised more snaps in public. Start him by week ${s.week + 2} or the promise is broken.`;
       events.push({ kind: "promise", text: reaction });
     }
@@ -371,6 +372,7 @@ export function applyPressConference(s, c) {
     type: c.type,
     year: s.year,
     week: s.week,
+    at: seasonWeek(s),
     tone,
     toneLabel: c.choicesMade[0]?.tone,
     quote: c.choicesMade[0]?.text || "",
@@ -442,7 +444,7 @@ export function closeInterview(s, c, summary) {
   s.press = s.press.slice(0, 60);
   if (Array.isArray(s.news)) s.news.unshift({ title: c.type === "pre" ? "Coach sets the tone" : "From the press room", body: summary?.quote || "", week: s.week });
   // A bold pregame promise gives the opponent bulletin-board material.
-  if (c.type === "pre" && summary?.tone === "confident") s.franchise.bulletinBoard = { year: s.year, week: s.week, bonus: 1 };
+  if (c.type === "pre" && summary?.tone === "confident") s.franchise.bulletinBoard = { year: s.year, week: s.week, period: periodKey(s), bonus: 1 };
 }
 
 // Lighter version for the one-question dashboard presser (depth-systems answerPress).
@@ -477,5 +479,5 @@ export function pressChangeRows(summary) {
 // Latest press conference for the locker room's "what is moving the room".
 export function latestPress(s) {
   const e = s.franchise?.pressRoom?.entries?.[0];
-  return e && e.year === s.year && s.week - e.week <= 2 ? e : null;
+  return e && e.year === s.year && seasonWeek(s) - (e.at ?? e.week) <= 2 ? e : null;
 }

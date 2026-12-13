@@ -4,7 +4,7 @@ import {
   changeCoachReputation,
 } from "./career-systems.mjs";
 import { clamp } from "../engine/random.mjs";
-import { periodKey } from "./state.mjs";
+import { periodKey, promiseClock, seasonWeek } from "./state.mjs";
 import {
   pressContext,
   pressTopic,
@@ -243,6 +243,7 @@ export function chooseResponse(s, index) {
         year: s.year,
         week: s.week,
         due: s.week + 1,
+        dueAt: seasonWeek(s) + 1, // BUG-005: due next round in the playoffs/offseason too
         type: "Role review",
         done: false,
       });
@@ -310,12 +311,10 @@ export function chooseResponse(s, index) {
 }
 export function reviewPromises(s) {
   for (const promise of s.franchise.cinema?.promises || []) {
-    if (
-      promise.done ||
-      promise.year > s.year ||
-      (promise.year === s.year && s.week < promise.due)
-    )
-      continue;
+    // BUG-005: judged on seasonWeek, so a promise made in the playoffs falls due next round
+    // instead of being judged (and broken) at next season's first game.
+    const clock = promiseClock(s, promise);
+    if (promise.done || !clock.due) continue;
     const p = playerOf(s, promise.playerId);
     promise.dueNow = true;
     if (promise.type === "Playing time") {
@@ -328,7 +327,7 @@ export function reviewPromises(s) {
         promise.outcome = "Kept: starting role";
         p.coachTrust = clamp((p.coachTrust ?? 60) + 4, 0, 99);
         p.morale = clamp(p.morale + 3, 20, 99);
-      } else if (promise.year < s.year || s.week > promise.due) {
+      } else if (clock.over > 0) {
         promise.done = true;
         promise.outcome = "Broken: still not starting";
         changeCoachReputation(
@@ -350,7 +349,7 @@ export function reviewPromises(s) {
       promise.done = true;
       promise.outcome = "Role reviewed";
       p.coachTrust = clamp((p.coachTrust ?? 60) + 3, 0, 99);
-    } else if (promise.year < s.year || s.week > promise.due + 1) {
+    } else if (clock.over > 1) {
       promise.done = true;
       promise.outcome = "Review missed";
       changeCoachReputation(

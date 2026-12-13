@@ -471,6 +471,7 @@ export function respondMessage(s, id, choice, { delegated = false } = {}) {
         year: s.year,
         week: s.week,
         due: s.week + 1,
+        dueAt: S.seasonWeek(s) + 1, // BUG-005
         type: "Role review",
         done: false,
       });
@@ -796,7 +797,7 @@ export function syncOffice(s) {
   // A due promise is a task, not a decorative headline.
   for (const p of s.franchise.cinema?.promises || []) {
     const id = `promise-${p.playerId}-${p.year}-${p.week}`;
-    if (!p.done && (p.year < s.year || s.week >= p.due))
+    if (!p.done && S.promiseClock(s, p).due)
       postMessage(s, id, {
         title: `Role review due: ${p.name}`,
         summary: "You gave your word. Meet the player this week.",

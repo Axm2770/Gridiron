@@ -1,4 +1,14 @@
 import { clamp } from "./random.mjs";
+// BUG-023: how much the defense respects the run this game, from the offense's called runs and
+// dropbacks (shrunk toward a league-typical 45% early in a game). Play-action fakes only fool
+// linebackers as often as the offense actually runs. Older matches without the counters read 0.45.
+const RUN_CALLS = ["Inside run", "Outside run"],
+  DROPBACKS = ["Quick pass", "Short pass", "Screen", "Deep pass", "Play action"];
+export function runShare(stats) {
+  const runs = stats?.runs || 0,
+    passes = stats?.dropbacks || 0;
+  return (runs + 4.5) / (runs + passes + 10);
+}
 export function applyExecution(match, execution, label) {
   const m = structuredClone(match),
     r = execution.result,
@@ -25,6 +35,8 @@ export function applyExecution(match, execution, label) {
     };
   m.plays++;
   m.stats[k].plays++;
+  if (RUN_CALLS.includes(execution.call)) m.stats[k].runs = (m.stats[k].runs || 0) + 1;
+  else if (DROPBACKS.includes(execution.call)) m.stats[k].dropbacks = (m.stats[k].dropbacks || 0) + 1;
   let dead = [
     "incomplete",
     "fieldGoal",

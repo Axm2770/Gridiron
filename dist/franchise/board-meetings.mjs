@@ -4,7 +4,10 @@
 // and the captains ask for a team meeting. Checkpoints and an end-of-season review settle the
 // consequences through owner patience, which drives job security in the boardroom.
 import { ensureCareerSystems, changeCoachReputation } from "./career-systems.mjs";
-import { capLedger, MILLION } from "./state.mjs";
+import { capLedger, MILLION, seasonWeek, periodKey } from "./state.mjs";
+// BUG-005: message ids keep the old `-week` suffix in the regular season; playoff rounds and
+// offseason weeks get their own period so a second meeting there is not swallowed as a duplicate.
+const slot = (s) => (s.phase === "playoffs" || s.phase === "offseason" ? periodKey(s).replace(/:/g, "-") : s.week);
 import { ensureBoard, boardOverview, projectedWins, winTarget, BUDGET_STEP, PACE_READY_GAMES } from "./boardroom.mjs";
 import { postMessage, applyMood, ensureOffice } from "./newsroom.mjs";
 import { ensureSocial } from "./social-engine.mjs";
@@ -342,9 +345,11 @@ const leaders = (s) =>
 /* ------------------------------------------------------------ meetings */
 const pendingOf = (s, decision) =>
   ensureOffice(s).messages.some((m) => m.status === "pending" && m.decision === decision && m.team === s.team);
-const cooled = (e, kind, s, rounds) => {
+export const cooled = (e, kind, s, rounds) => {
   const last = e.last[kind];
-  return !last || last.year !== s.year || s.week - last.week >= rounds;
+  // BUG-005: counted in seasonWeek (it moves per playoff round and offseason week); older entries
+  // without `at` were stored in s.week units, which equal seasonWeek in the regular season.
+  return !last || last.year !== s.year || seasonWeek(s) - (last.at ?? last.week) >= rounds;
 };
 
 function boardMeetingTerms(p) {
@@ -364,8 +369,8 @@ export function callBoardMeeting(s, p = boardPulse(s), reasons = []) {
     youngNow = youngStarters(s).length;
   terms.youth.baseline = youngNow;
   terms.youth.need = Math.min(11, Math.max(3, youngNow + 2));
-  e.last.board = { year: s.year, week: s.week };
-  const key = `board-meeting-${s.year}-${s.team}-${s.week}`;
+  e.last.board = { year: s.year, week: s.week, at: seasonWeek(s) };
+  const key = `board-meeting-${s.year}-${s.team}-${slot(s)}`;
   const m = postMessage(s, key, {
     title: `Board meeting: ${club.owner.name} wants a plan`,
     summary: `${p.w}–${p.l} against a target of ${p.target} wins. On pace for ${p.pace.toFixed(1)}. Job security ${p.security}.`,
@@ -404,8 +409,8 @@ export function callTeamMeeting(s, p = boardPulse(s), reasons = []) {
     group = leaders(s),
     names = group.map((x) => x.name),
     who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] || "The captains";
-  e.last.team = { year: s.year, week: s.week };
-  const m = postMessage(s, `team-meeting-${s.year}-${s.team}-${s.week}`, {
+  e.last.team = { year: s.year, week: s.week, at: seasonWeek(s) };
+  const m = postMessage(s, `team-meeting-${s.year}-${s.team}-${slot(s)}`, {
     title: `Captains ask for a team meeting`,
     summary: `${who} want to talk about the ${p.w}–${p.l} start before the room splits.`,
     body: `${who} have asked for a meeting with you and the leadership group.\n\n• Record ${p.w}–${p.l}${p.streak >= 2 ? `, ${p.streak} straight losses` : ""}\n• Team morale ${p.morale}% · chemistry ${p.chemistry} · drama ${p.drama}\n\nWhat they raised: ${reasons.join("; ")}.\n\nHow you lead this meeting changes morale, trust and chemistry in the room.`,

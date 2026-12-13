@@ -6,7 +6,7 @@ import {
   matchFingerprint,
   resumeSimulatedHalftime,
 } from "../engine/sim-targets.mjs";
-import { applyExecution } from "../engine/rules.mjs";
+import { applyExecution, runShare } from "../engine/rules.mjs";
 import { manualCall, withPossessionTempo, offenseSnap, defenseSnap, onsideKick, snapRoll, matchPersonnel, counterStyle } from "./play-calling.mjs";
 import { initScout, adaptiveDefense, adaptiveOffense, scoutAfterSnap } from "./adaptive-ai.mjs";
 // Game-plan inputs for one snap override the original defaults (see play-calling.mjs).
@@ -153,6 +153,7 @@ export function simulateGame(job) {
       personnel: own ? m.personnel || "11" : "11",
       shell: !own ? m.shell || "2-High" : "2-High",
       weather: engineWeather(m.weather),
+      runShare: runShare(m.stats[m.poss]), // BUG-023
       offensePlayers: teams[m.poss],
       defensePlayers: teams[1 - m.poss],
       capture: false,
